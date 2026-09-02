@@ -100,7 +100,7 @@ export class Game {
 
   /** Startet den Hauptablauf: Menü → Auswahl → Rennen → Ergebnis → Menü … */
   async start(): Promise<void> {
-    this.renderer.setAnimationLoop(this.frame);
+    this.scheduleFrame();
     for (;;) {
       this.setPhase('menu');
       this.audio.setMusic('menu');
@@ -133,9 +133,9 @@ export class Game {
   private async runRace(): Promise<'again' | 'menu'> {
     this.setPhase('loading');
     this.ui.showLoading(`Lade ${this.selectedTrack.name} …`);
-    await nextFrame();
+    await this.nextFrame();
     this.createSession();
-    await nextFrame();
+    await this.nextFrame();
     this.ui.hideLoading();
 
     // Countdown
@@ -151,7 +151,7 @@ export class Game {
     let lastShown = -1;
     let playerGasAt = -1;
     while (session.countdown > 0) {
-      await nextFrame();
+      await this.nextFrame();
       const dt = this.lastDt;
       session.countdown -= dt;
       const shown = Math.ceil(session.countdown);
@@ -187,7 +187,7 @@ export class Game {
     // Rennen läuft
     this.results = null;
     for (;;) {
-      await nextFrame();
+      await this.nextFrame();
       if (this.pauseRequested) {
         this.pauseRequested = false;
         this.setPhase('paused');
@@ -284,10 +284,34 @@ export class Game {
   // ---------------------------------------------------------------------------
 
   private lastDt = 1 / 60;
+  private frameWaiters: Array<() => void> = [];
+
+  /**
+   * Nächsten Frame planen: normalerweise per requestAnimationFrame; wenn der Tab
+   * unsichtbar ist (rAF pausiert), per setTimeout, damit Ablauf-Logik nicht hängt.
+   */
+  private scheduleFrame(): void {
+    if (typeof document !== 'undefined' && document.hidden) {
+      window.setTimeout(this.frame, 1000 / 30);
+    } else {
+      requestAnimationFrame(this.frame);
+    }
+  }
+
+  /** Promise, das mit dem nächsten Game-Frame aufgelöst wird. */
+  private nextFrame(): Promise<void> {
+    return new Promise((resolve) => this.frameWaiters.push(resolve));
+  }
 
   private readonly frame = (): void => {
+    this.scheduleFrame();
     const dt = Math.min(this.clock.getDelta(), 1 / 20);
     this.lastDt = dt;
+    if (this.frameWaiters.length) {
+      const waiters = this.frameWaiters;
+      this.frameWaiters = [];
+      waiters.forEach((w) => w());
+    }
     this.input.update();
     const s = this.session;
 
@@ -343,7 +367,7 @@ export class Game {
   private updateHud(s: RaceSession): void {
     const p = s.player.state;
     const h = this.hudData;
-    h.speedKmh = Math.abs(p.speed) * 3.6 * 2.4; // Anzeige-Skalierung für gefühlte Geschwindigkeit
+    h.speedKmh = Math.abs(p.speed) * 3.6 * 1.6; // Anzeige-Skalierung für gefühlte Geschwindigkeit
     h.lap = Math.min(p.lap, h.totalLaps);
     h.position = p.racePosition;
     h.raceTime = p.raceTime;
@@ -374,6 +398,3 @@ export class Game {
   };
 }
 
-function nextFrame(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
-}
