@@ -131,6 +131,55 @@ export interface KartState {
   /** Rennzeit in Sekunden seit Start */
   raceTime: number;
   lapTimes: number[];
+
+  /** Sekundär-Animation, von der Physik befüllt, von VFX gelesen */
+  visual: KartVisualState;
+}
+
+export interface KartVisualState {
+  /** Seitliche Neigung der Karosserie in Radiant (positiv = nach rechts) */
+  lean: number;
+  /** Nick-Winkel (Beschleunigen/Bremsen) in Radiant */
+  pitch: number;
+  /** Lenkwinkel der Vorderräder in Radiant */
+  steerAngle: number;
+  /** Akkumulierte Radrotation in Radiant */
+  wheelSpin: number;
+  /** Höhe des Hops über dem Boden (nur visuell) */
+  hopHeight: number;
+  /** Drehwinkel um Y bei Spin-Treffer (Radiant, 0 wenn nicht getroffen) */
+  spinAngle: number;
+  /** Überschlag-Winkel um X bei Flip-Treffer */
+  flipAngle: number;
+  /** Vertikale Skalierung 0..1 (Squash) */
+  squash: number;
+  /** Gesamtskalierung (Shrink durch Blitz) */
+  scale: number;
+}
+
+/**
+ * Öffentliche Kart-Schnittstelle – wird von Items, KI, VFX, UI genutzt.
+ * Die konkrete Implementierung liegt in src/kart/Kart.ts.
+ */
+export interface IKart {
+  readonly id: string;
+  readonly state: KartState;
+  /** Wird von der Physik positioniert (position + quaternion). Das Kart-Modell wird als Kind angehängt. */
+  readonly group: THREE.Group;
+  setInput(input: KartInput): void;
+  update(dt: number, track: Track, others: IKart[]): void;
+  applyHit(kind: HitKind, sourceId?: string | null): void;
+  applyBoost(power: number, duration: number, source: 'drift' | 'mushroom' | 'pad' | 'star' | 'start'): void;
+  setInvincible(duration: number): void;
+  setShrunk(duration: number): void;
+  /** Startet die Item-Roulette (state.itemRolling = true); ItemSystem ruft danach giveItem(). */
+  startItemRoll(): void;
+  giveItem(item: ItemType, count?: number): void;
+  clearItem(): void;
+  /** Kart auf Start-Slot setzen und Zustand zurücksetzen */
+  reset(slot: StartSlot, lap?: number): void;
+  respawn(track: Track): void;
+  dispose(): void;
 }
 
 // ---------------------------------------------------------------------------
