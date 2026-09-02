@@ -150,6 +150,8 @@ export class AIDriver {
   private driftCooldown = 0;
   private stuckTimer = 0;
   private reverseTimer = 0;
+  /** Hindernisse in Streckenkoordinaten (nur straßennahe), einmal beim Bau berechnet */
+  private readonly obstacleInfo: Array<{ t: number; lateral: number; radius: number }> = [];
   private reactionTimer = 0;
   private lastItem: string | null = null;
   private itemHeldFor = 0;
@@ -181,7 +183,15 @@ export class AIDriver {
       default:
         this.startPressTime = lerp(window * 0.1, window * 2.4, this.random());
     }
-  }
+  
+    // Straßennahe Hindernisse in Streckenkoordinaten cachen (robustes Ausweichen auch in Kurven)
+    for (const ob of track.obstacles) {
+      const q = track.closestPoint(ob.position);
+      const r = ob.kind === 'sphere' ? (ob.radius ?? 1) : ob.halfSize ? Math.hypot(ob.halfSize.x, ob.halfSize.z) : 1;
+      if (Math.abs(q.lateral) - r > q.sample.halfWidth + 2) continue;
+      this.obstacleInfo.push({ t: q.t, lateral: q.lateral, radius: r });
+    }
+}
 
   // -------------------------------------------------------------------------
   // Öffentliche API
@@ -342,11 +352,12 @@ export class AIDriver {
     if (this.reverseTimer > 0) {
       this.reverseTimer -= dt;
       throttle = -1;
-      steer = -Math.sign(angle || 1);
+      // Rückwärts Richtung Straßenmitte lenken (beim Rückwärtsfahren ist die Lenkung gespiegelt)
+      steer = Math.abs(lateralNow) > halfWidth * 0.5 ? Math.sign(lateralNow) : -Math.sign(angle || 1);
       this.driftHold = false;
       this.steerIntegral = 0;
     } else {
-      if (throttle > 0.5 && Math.abs(s.speed) < 1 && s.isGrounded) this.stuckTimer += dt;
+      if (throttle > 0.5 && Math.abs(s.speed) < 2.5 && s.isGrounded) this.stuckTimer += dt;
       else this.stuckTimer = 0;
       if (this.stuckTimer > STUCK_TIME) {
         this.stuckTimer = 0;
@@ -467,9 +478,23 @@ export class AIDriver {
       if (!h.stationary && h.velocity.dot(s.forward) > 5) continue;
       consider(h.position, h.radius, HAZARD_LOOK_DISTANCE, HAZARD_SIDE_DISTANCE);
     }
-    for (const ob of this.track.obstacles) {
-      const r = ob.kind === 'sphere' ? (ob.radius ?? 1) : ob.halfSize ? Math.max(ob.halfSize.x, ob.halfSize.z) : 1;
-      consider(ob.position, r, HAZARD_LOOK_DISTANCE, HAZARD_SIDE_DISTANCE);
+    // Statische Hindernisse in Streckenkoordinaten (funktioniert auch in engen Kurven)
+    const trackLen = Math.max(1, this.track.length);
+    for (const ob of this.obstacleInfo) {
+      let d = ob.t - s.trackT;
+      if (d < -0.5) d += 1;
+      else if (d > 0.5) d -= 1;
+      const aheadDist = d * trackLen;
+      if (aheadDist < -2 || aheadDist > HAZARD_LOOK_DISTANCE) continue;
+      const proximity = THREE.MathUtils.clamp(1.2 - aheadDist / HAZARD_LOOK_DISTANCE, 0.4, 1);
+      const reach = (HAZARD_SIDE_DISTANCE + ob.radius) * proximity;
+      if (Math.abs(result - ob.lateral) >= reach) continue;
+      const left = ob.lateral - reach;
+      const rightSide = ob.lateral + reach;
+      const preferRight = lateralNow > ob.lateral;
+      const primary = preferRight ? rightSide : left;
+      const secondary = preferRight ? left : rightSide;
+      result = Math.abs(primary) <= limit ? primary : THREE.MathUtils.clamp(secondary, -limit, limit);
     }
     if (s.invincibleTimer <= 0) {
       for (const other of karts) {
