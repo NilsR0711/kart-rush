@@ -1,9 +1,9 @@
 /**
- * Terrain: analytisches Höhenfeld (Rauschen + Korridor-Glättung entlang der Straße)
- * und daraus gebautes Mesh mit Vertex-Farben je Thema.
+ * Terrain: analytical height field (noise + corridor smoothing along the road)
+ * and a mesh built from it with vertex colors per theme.
  *
- * Das Höhenfeld ist die einzige Wahrheit: `surfaceAt` (Off-Road) und das Mesh
- * benutzen dieselbe Funktion `heightAt`, damit Physik und Optik übereinstimmen.
+ * The height field is the single source of truth: `surfaceAt` (off-road) and
+ * the mesh both use the same `heightAt` function, so physics and visuals match.
  */
 import * as THREE from 'three';
 import type { TrackQuery, TrackTheme } from '../core/types';
@@ -12,7 +12,7 @@ import { SimplexNoise2D, clamp, hash2, lerp, smoothstep } from './noise';
 import { paletteFor, type ThemePalette } from './palette';
 import { TrackSampler, createTrackQuery } from './spatial';
 
-/** Bereich, in dem das Terrain auf eine feste Höhe gezogen wird (See, Oase, Plateau). */
+/** Area where the terrain is pulled to a fixed height (lake, oasis, plateau). */
 export interface FlatSpot {
   x: number;
   z: number;
@@ -27,12 +27,12 @@ export interface TerrainOptions {
   flatSpots?: FlatSpot[];
 }
 
-/** Ab dieser Entfernung zur Mittellinie beginnt das freie Terrain. */
+/** Beyond this distance from the centerline, the free terrain begins. */
 export const CORRIDOR_INNER = 40;
 export const CORRIDOR_OUTER = 85;
-/** Tiefe der Schlucht (Sprung-Lücke) */
+/** Depth of the ravine (jump gap) */
 export const RAVINE_DEPTH = 38;
-/** Schrittweite der Referenzhöhen-Interpolation (Samples) */
+/** Step size of the reference height interpolation (samples) */
 const REF_STRIDE = 8;
 
 export class TerrainField {
@@ -42,12 +42,12 @@ export class TerrainField {
   private readonly noise: SimplexNoise2D;
   private readonly flatSpots: FlatSpot[];
   private readonly hasGap: boolean;
-  /** Schluchtachse: Mittelpunkt der Lücke, Tangente/Rechts-Vektor (nur XZ) */
+  /** Ravine axis: center of the gap, tangent/right vector (XZ only) */
   private readonly ravineCenter = new THREE.Vector3();
   private readonly ravineTangent = new THREE.Vector3();
   private readonly ravineRight = new THREE.Vector3();
   private readonly ravineHalfWidth: number;
-  /** Private Query, damit heightAt keine Pool-Einträge des Aufrufers verbraucht */
+  /** Private query so heightAt doesn't consume the caller's pool entries */
   private readonly query: TrackQuery;
   private readonly probe = new THREE.Vector3();
 
@@ -71,7 +71,7 @@ export class TerrainField {
     }
   }
 
-  /** Freies Terrain (ohne Korridor), absolut in Metern. */
+  /** Free terrain (without corridor), absolute in meters. */
   private baseHeight(x: number, z: number, d: number): number {
     const n = this.noise;
     const amp = this.palette.terrainAmplitude;
@@ -95,10 +95,10 @@ export class TerrainField {
   }
 
   /**
-   * Schlucht-Absenkung (nur bei Strecken mit Sprung-Lücke). Rein geometrisch:
-   * Abstand zur Schluchtachse (quer zur Strecke durch die Lückenmitte), damit
-   * das Höhenfeld unabhängig davon stetig bleibt, welcher Streckenabschnitt
-   * gerade der nächste ist.
+   * Ravine depression (only for tracks with a jump gap). Purely geometric:
+   * distance to the ravine axis (perpendicular to the track through the gap
+   * center), so the height field stays continuous regardless of which track
+   * section happens to be nearest.
    */
   ravineDepthAt(x: number, z: number): number {
     if (!this.hasGap) return 0;
@@ -114,10 +114,10 @@ export class TerrainField {
   }
 
   /**
-   * Referenz-Straßenhöhe an (x,z): Shepard-Interpolation (inverse Distanz^4)
-   * über jedes 8. Sample der Mittellinie. Stetig in der ganzen Ebene; nahe an
-   * einem Abschnitt entspricht sie dessen Höhe, zwischen zwei Abschnitten wird
-   * weich geblendet. ~256 Iterationen, allokationsfrei.
+   * Reference road height at (x,z): Shepard interpolation (inverse distance^4)
+   * over every 8th sample of the centerline. Continuous over the whole plane;
+   * near a section it matches that section's height, and between two sections
+   * it blends smoothly. ~256 iterations, allocation-free.
    */
   private referenceHeight(x: number, z: number): number {
     const P = this.sampler.positions;
@@ -137,8 +137,8 @@ export class TerrainField {
   }
 
   /**
-   * Terrainhöhe an (x,z). Verwendet eine interne Query (allokationsfrei).
-   * Wird `q` übergeben, wird die bereits berechnete Streckenabfrage benutzt.
+   * Terrain height at (x,z). Uses an internal query (allocation-free).
+   * If `q` is passed, the already-computed track query is reused.
    */
   heightAt(x: number, z: number, q?: TrackQuery): number {
     if (!q) {
@@ -152,7 +152,7 @@ export class TerrainField {
     let h: number;
     if (d < 170) {
       const ref = this.referenceHeight(x, z);
-      // Überhöhung nur direkt neben der Straße berücksichtigen (blendet nach außen aus)
+      // Only apply banking directly next to the road (fades out further away)
       const lat = clamp(q.lateral, -(hw + 2), hw + 2);
       const bank = lat * s.right.y * (1 - smoothstep(hw + 2, hw + 8, d));
       const under = ref + bank - 0.6;
@@ -172,8 +172,8 @@ export class TerrainField {
 
     h += this.ravineDepthAt(x, z);
 
-    // Flachstellen (See, Oase, ...) – im Straßenkorridor ausgeblendet, damit die
-    // Schulter neben der Fahrbahn immer auf Straßenhöhe bleibt.
+    // Flat spots (lake, oasis, ...) - faded out within the road corridor so the
+    // shoulder next to the road always stays at road height.
     if (this.flatSpots.length > 0) {
       const guard = smoothstep(hw + 4, hw + 18, d);
       if (guard > 0) {
@@ -193,8 +193,8 @@ export class TerrainField {
   }
 
   /**
-   * Terrain-Normale via Vorwärtsdifferenz (2 zusätzliche Höhenabfragen). Allokationsfrei.
-   * @param h bereits bekannte Höhe an (x,z)
+   * Terrain normal via forward difference (2 additional height queries). Allocation-free.
+   * @param h already-known height at (x,z)
    */
   normalAt(x: number, z: number, h: number, out: THREE.Vector3): THREE.Vector3 {
     const e = 0.6;
@@ -203,7 +203,7 @@ export class TerrainField {
     return out.set(-(hx - h) / e, 1, -(hz - h) / e).normalize();
   }
 
-  /** Vertex-Farbe je Thema (Höhe, Neigung, Abstand zur Straße). */
+  /** Vertex color per theme (height, slope, distance to the road). */
   colorAt(x: number, z: number, h: number, slope: number, d: number, halfWidth: number, out: THREE.Color): THREE.Color {
     const pal = this.palette;
     const n = this.noise;
@@ -215,7 +215,7 @@ export class TerrainField {
         const highMix = smoothstep(9, 22, h);
         out.lerp(TMP_COLOR.setHex(pal.groundFar), highMix * 0.7);
         out.lerp(TMP_COLOR.setHex(0x6b5a3c), smoothstep(0.45, 0.8, slope) * 0.8);
-        // Blumen-Tupfer
+        // Flower dots
         const fh = hash2(x * 0.7 + 3, z * 0.7 + 9);
         if (fh > 0.955 && d > halfWidth + 6 && slope < 0.4) {
           const f2 = hash2(x * 1.3, z * 1.7);
@@ -243,7 +243,7 @@ export class TerrainField {
       }
       case 'night': {
         out.setHex(pal.groundA).lerp(TMP_COLOR.setHex(pal.groundB), v);
-        // Neon-Gitterlinien alle 20 m
+        // Neon grid lines every 20 m
         const gx = Math.abs(x / 20 - Math.round(x / 20));
         const gz = Math.abs(z / 20 - Math.round(z / 20));
         if (gx < 0.035 || gz < 0.035) out.lerp(TMP_COLOR.setHex(0x1f6a7a), 0.85);
@@ -259,7 +259,7 @@ export class TerrainField {
 const TMP_COLOR = new THREE.Color();
 
 /**
- * Terrain-Mesh (Größe × Größe Meter, res × res Quads) mit Vertex-Farben.
+ * Terrain mesh (size x size meters, res x res quads) with vertex colors.
  */
 export function buildTerrainMesh(field: TerrainField, sampler: TrackSampler, size = 1200, res = 220): THREE.Mesh {
   const verts = (res + 1) * (res + 1);
@@ -314,7 +314,7 @@ export function buildTerrainMesh(field: TerrainField, sampler: TrackSampler, siz
       const b = a + 1;
       const c = a + (res + 1);
       const d = c + 1;
-      // Diagonale abwechseln für gleichmäßigeres Low-Poly-Bild
+      // Alternate diagonals for a more even low-poly look
       if ((ix + iz) % 2 === 0) {
         indices[k++] = a; indices[k++] = c; indices[k++] = b;
         indices[k++] = b; indices[k++] = c; indices[k++] = d;
@@ -350,7 +350,7 @@ export function buildTerrainMesh(field: TerrainField, sampler: TrackSampler, siz
 }
 
 /**
- * Animierte Wasserfläche (Kreis) mit leichtem Wellen-Shader.
+ * Animated water surface (circle) with a light wave shader.
  */
 export function createWaterMesh(x: number, z: number, y: number, radius: number, color: number): THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial> {
   const material = new THREE.ShaderMaterial({

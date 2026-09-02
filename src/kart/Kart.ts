@@ -1,13 +1,13 @@
 /**
- * Kart – Arcade-Fahrphysik im Stil von Mario Kart 8.
+ * Kart – arcade driving physics in the style of Mario Kart 8.
  *
- * Zentrale Ideen:
- * - Der Motor arbeitet auf einem Skalar `state.speed` (Fahrtrichtung, vorzeichenbehaftet).
- * - Die Weltgeschwindigkeit `state.velocity` (x/z) wird jeden Substep weich zur
- *   Fahrtrichtung × speed gedreht ("Grip"). Im Drift ist der Grip geringer → Seitenrutschen.
- * - Vertikal: Das Kart folgt der Bodenhöhe; bei Kanten/Kuppen wird es luftgetragen (Gravitation).
- * - Alles läuft in festen Substeps (≤ 1/120 s), Frame-dt wird auf 1/30 s geclampt.
- * - Konvention: rotationY = 0 → Vorwärts ist -Z (Three.js-Standard), forward = (-sin yaw, 0, -cos yaw).
+ * Core ideas:
+ * - The engine operates on a scalar `state.speed` (direction of travel, signed).
+ * - World velocity `state.velocity` (x/z) is smoothly rotated toward
+ *   heading × speed every substep ("grip"). Grip is lower while drifting → sideways slide.
+ * - Vertical: the kart follows the ground height; at edges/crests it becomes airborne (gravity).
+ * - Everything runs in fixed substeps (≤ 1/120 s), frame dt is clamped to 1/30 s.
+ * - Convention: rotationY = 0 → forward is -Z (Three.js standard), forward = (-sin yaw, 0, -cos yaw).
  */
 import * as THREE from 'three';
 import { PHYSICS } from '../core/constants';
@@ -25,7 +25,7 @@ import type { DerivedStats } from './KartPhysics';
 
 type BoostSource = 'drift' | 'mushroom' | 'pad' | 'star' | 'start';
 
-// Scratch-Vektoren (modulweit, allokationsfrei im Frame)
+// Scratch vectors (module-wide, allocation-free per frame)
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
@@ -43,22 +43,22 @@ export class Kart implements IKart {
   readonly group = new THREE.Group();
 
   /**
-   * Läuft die Rennzeit? Der Orchestrator kann sie während des Countdowns
-   * anhalten (false) und bei GO starten (true).
+   * Is race time running? The orchestrator can pause it (false) during the
+   * countdown and start it on GO (true).
    */
   timerRunning = true;
 
   private readonly stats: DerivedStats;
   private readonly input: KartInput = { ...EMPTY_INPUT };
 
-  /** Fahrtrichtung als Winkel um Y (rad) */
+  /** Direction of travel as an angle around Y (rad) */
   private yaw = 0;
-  /** Vertikale Geschwindigkeit, während das Kart am Boden ist (aus der Bodenneigung) */
+  /** Vertical speed while the kart is on the ground (from ground slope) */
   private slopeVy = 0;
-  /** Geglättete Bodennormale für die Ausrichtung */
+  /** Smoothed ground normal used for orientation */
   private readonly smoothNormal = new THREE.Vector3(0, 1, 0);
 
-  // Drift / Hop
+  // Drift / hop
   private prevDriftHeld = false;
   private hopActive = false;
   private hopVel = 0;
@@ -66,12 +66,12 @@ export class Kart implements IKart {
   private hopSteer = 0;
   private driftTime = 0;
 
-  // Treffer / Schutz
+  // Hit / protection
   private stunDuration = 1;
   private spawnProtectTimer = 0;
   private respawnTimer = 0;
 
-  // Fortschritt
+  // Progress
   private prevT = 0;
   private netCrossings = 0;
   private maxNetCrossings = 0;
@@ -80,7 +80,7 @@ export class Kart implements IKart {
   private lastSafeT = -1;
   private wrongWayTimer = 0;
 
-  // Oberfläche
+  // Surface
   private onBoostPad = false;
   private wallEventCooldown = 0;
 
@@ -99,7 +99,7 @@ export class Kart implements IKart {
     this.syncGroup();
   }
 
-  /** Erzeugt einen frischen, vollständigen KartState. */
+  /** Creates a fresh, complete KartState. */
   static createKartState(id: string, character: CharacterDef, isPlayer: boolean): KartState {
     const visual: KartVisualState = {
       lean: 0, pitch: 0, steerAngle: 0, wheelSpin: 0, hopHeight: 0,
@@ -145,7 +145,7 @@ export class Kart implements IKart {
   }
 
   // ===========================================================================
-  // IKart – Steuerung & Effekte
+  // IKart – control & effects
   // ===========================================================================
 
   setInput(input: KartInput): void {
@@ -183,10 +183,10 @@ export class Kart implements IKart {
   applyBoost(power: number, duration: number, source: BoostSource): void {
     const s = this.state;
     if (!(power > 1) || !(duration > 0)) return;
-    // Stärkerer Boost gewinnt, längerer Timer bleibt
+    // The stronger boost wins, the longer timer is kept
     s.boostPower = Math.max(s.boostPower, power);
     s.boostTimer = Math.max(s.boostTimer, duration);
-    // Sofortiger Schub (MK-typischer "Kick"), Rest kommt über die Beschleunigung
+    // Immediate thrust (MK-typical "kick"), the rest comes from acceleration
     if (s.stunTimer <= 0) {
       const boostedMax = this.stats.maxSpeed * power;
       s.speed = Math.max(s.speed, lerp(Math.max(0, s.speed), boostedMax, 0.6));
@@ -197,7 +197,7 @@ export class Kart implements IKart {
   setInvincible(duration: number): void {
     const s = this.state;
     s.invincibleTimer = Math.max(s.invincibleTimer, duration);
-    // Stern heilt Blitz und Stun
+    // Star cures lightning and stun
     s.shrinkTimer = 0;
     if (s.stunTimer > 0) {
       s.stunTimer = 0;
@@ -207,7 +207,7 @@ export class Kart implements IKart {
 
   setShrunk(duration: number): void {
     const s = this.state;
-    if (s.invincibleTimer > 0) return; // Stern schützt
+    if (s.invincibleTimer > 0) return; // Star protects
     s.shrinkTimer = Math.max(s.shrinkTimer, duration);
   }
 
@@ -231,7 +231,7 @@ export class Kart implements IKart {
     s.itemRolling = false;
   }
 
-  /** Eine Item-Ladung verbrauchen (Triple-Pilz etc.); bei 0 wird das Item entfernt. */
+  /** Consume one item charge (triple mushroom etc.); the item is removed at 0. */
   consumeItemCharge(): void {
     const s = this.state;
     if (s.item === null) return;
@@ -239,18 +239,18 @@ export class Kart implements IKart {
     if (s.itemCount <= 0) this.clearItem();
   }
 
-  /** Kann das Kart aktuell getroffen werden? (Kein Stern, kein Respawn-Schutz, kein laufender Stun) */
+  /** Can the kart currently be hit? (No star, no respawn protection, no active stun) */
   get isVulnerable(): boolean {
     const s = this.state;
     return s.stunTimer <= 0 && s.invincibleTimer <= 0 && this.spawnProtectTimer <= 0;
   }
 
-  /** Höchstgeschwindigkeit dieses Charakters auf Straße ohne Boost (m/s) */
+  /** Top speed of this character on road without boost (m/s) */
   get baseMaxSpeed(): number {
     return this.stats.maxSpeed;
   }
 
-  /** Masse für Stoßberechnungen */
+  /** Mass used for collision calculations */
   get mass(): number {
     return this.stats.mass;
   }
@@ -261,7 +261,7 @@ export class Kart implements IKart {
     s.velocity.set(0, 0, 0);
     s.speed = 0;
     s.steer = 0;
-    // Strecken-Konvention: forward = (sin rotY, 0, cos rotY); Kart-Konvention: forward = (-sin yaw, 0, -cos yaw)
+    // Track convention: forward = (sin rotY, 0, cos rotY); kart convention: forward = (-sin yaw, 0, -cos yaw)
     this.yaw = wrapAngle(slot.rotationY + Math.PI);
     this.updateForward();
     s.isGrounded = true;
@@ -396,13 +396,13 @@ export class Kart implements IKart {
     const driftHeld = !locked && this.input.drift;
     s.steer = damp(s.steer, steerIn, 22, h);
 
-    // --- Abgrund: unter VOID_Y sofort zurücksetzen --------------------------
+    // --- Void: reset immediately when below VOID_Y --------------------------
     if (s.position.y < PHYSICS.VOID_Y) {
       this.respawn(track);
       return;
     }
 
-    // --- Oberfläche & Vertikale --------------------------------------------
+    // --- Surface & vertical ---------------------------------------------
     const surf = track.surfaceAt(s.position);
     const surfType: SurfaceType = surf.type;
     const groundH = surfType === 'void' ? Number.NEGATIVE_INFINITY : finite(surf.height, s.position.y);
@@ -413,7 +413,7 @@ export class Kart implements IKart {
       events.emit('kart:surface', { kartId: this.id, surface: surfType });
     }
 
-    // Boost-Pad: einmal pro Überfahren
+    // Boost pad: once per pass
     if (s.isGrounded && surfType === 'boost') {
       if (!this.onBoostPad) {
         this.onBoostPad = true;
@@ -423,21 +423,21 @@ export class Kart implements IKart {
       this.onBoostPad = false;
     }
 
-    // --- Drift / Hop --------------------------------------------------------
+    // --- Drift / hop --------------------------------------------------------
     this.updateDrift(h, driftHeld, steerIn, locked);
 
-    // --- Lenkung → Yaw ------------------------------------------------------
+    // --- Steering → yaw ------------------------------------------------------
     const maxBase = this.stats.maxSpeed;
     const absSpeed = Math.abs(s.speed);
     const speedRatio = absSpeed / maxBase;
     let yawRate: number;
     if (s.isDrifting) {
-      // Lenken im Drift ändert nur die Enge: zur Driftrichtung = eng, dagegen = weit
+      // Steering while drifting only changes the tightness: toward drift direction = tight, against it = wide
       const tight = T.DRIFT_BASE + T.DRIFT_RANGE * s.steer * s.driftDirection;
       yawRate = s.driftDirection * this.stats.driftSteerRate * tight * smoothstep(0, 0.3, speedRatio);
     } else {
       let f = PHYSICS.STEER_LOW_SPEED_FACTOR + (1 - PHYSICS.STEER_LOW_SPEED_FACTOR) * smoothstep(0, 0.3, speedRatio);
-      f *= 1 - 0.3 * clamp01((speedRatio - 0.55) / 0.6); // bei Vollgas etwas ruhiger
+      f *= 1 - 0.3 * clamp01((speedRatio - 0.55) / 0.6); // a bit calmer at full throttle
       yawRate = s.steer * this.stats.steerRate * f * (s.speed < -0.5 ? -1 : 1);
       if (absSpeed < 0.3) yawRate = 0;
     }
@@ -446,7 +446,7 @@ export class Kart implements IKart {
     this.yaw = wrapAngle(this.yaw - yawRate * h);
     this.updateForward();
 
-    // --- Längsdynamik -------------------------------------------------------
+    // --- Longitudinal dynamics -------------------------------------------------------
     const isStar = s.invincibleTimer > 0;
     const boosted = s.boostTimer > 0 || s.boostPower > 1.02;
     const offroad = s.isGrounded && surfType === 'offroad' && !boosted && !isStar;
@@ -462,12 +462,12 @@ export class Kart implements IKart {
     } else if (s.isGrounded) {
       if (throttle > 0.05) {
         if (speed < maxSpeed) {
-          // Beschleunigungskurve: unten kräftig, oben weicher
+          // Acceleration curve: strong at the low end, softer at the top
           const curve = lerp(1.25, 0.55, clamp01(speed / maxSpeed));
           const boostAccel = boosted ? 2.2 : 1;
           speed = Math.min(maxSpeed, speed + this.stats.accel * throttle * curve * boostAccel * h);
         } else {
-          // Über Max (Boost-Auslauf, Off-Road): sanft abbauen
+          // Above max (boost tail-off, off-road): decay gently
           speed = damp(speed, maxSpeed, offroad ? 4 : 2.2, h);
         }
       } else if (throttle < -0.05) {
@@ -481,12 +481,12 @@ export class Kart implements IKart {
         speed -= sign(speed) * Math.min(Math.abs(speed), decel * h);
       }
     } else {
-      // In der Luft nur leichter Luftwiderstand
+      // Only light drag while airborne
       speed -= sign(speed) * Math.min(Math.abs(speed), 0.4 * h);
     }
     s.speed = finite(speed, 0);
 
-    // --- Grip: Geschwindigkeit zur Fahrtrichtung drehen ---------------------
+    // --- Grip: rotate velocity toward heading ---------------------
     let grip: number;
     if (!s.isGrounded) grip = T.GRIP_AIR;
     else if (s.stunTimer > 0) grip = T.GRIP_STUN;
@@ -503,16 +503,16 @@ export class Kart implements IKart {
     s.position.x += s.velocity.x * h;
     s.position.z += s.velocity.z * h;
 
-    // --- Kollisionen --------------------------------------------------------
+    // --- Collisions --------------------------------------------------------
     const q = track.closestPoint(s.position);
     this.resolveWalls(q, surfType, h);
     this.resolveObstacles(track.obstacles);
     this.resolveKarts(others, h);
 
-    // --- Fortschritt --------------------------------------------------------
+    // --- Progress --------------------------------------------------------
     this.updateProgress(q, track, h);
 
-    // NaN-Schutz (letzte Verteidigungslinie)
+    // NaN protection (last line of defense)
     if (!Number.isFinite(s.position.x) || !Number.isFinite(s.position.y) || !Number.isFinite(s.position.z)) {
       this.respawn(track);
     }
@@ -532,7 +532,7 @@ export class Kart implements IKart {
     if (s.boostTimer > 0) {
       s.boostTimer = Math.max(0, s.boostTimer - h);
     } else if (s.boostPower > 1) {
-      // Sanftes Auslaufen des Boosts
+      // Gentle decay of the boost
       s.boostPower = damp(s.boostPower, 1, 4, h);
       if (s.boostPower < 1.005) s.boostPower = 1;
     }
@@ -543,7 +543,7 @@ export class Kart implements IKart {
   }
 
   // ---------------------------------------------------------------------------
-  // Vertikal / Boden
+  // Vertical / ground
   // ---------------------------------------------------------------------------
 
   private updateVertical(h: number, groundH: number, normal: THREE.Vector3): void {
@@ -553,7 +553,7 @@ export class Kart implements IKart {
       const hSpeed = Math.hypot(s.velocity.x, s.velocity.z);
       const stepDown = Math.max(0.35, hSpeed * h * 1.2);
       if (!Number.isFinite(groundH) || p.y > groundH + stepDown) {
-        // Kante / Kuppe: abheben mit der bisherigen Steigungs-Geschwindigkeit
+        // Edge / crest: take off with the previous slope velocity
         s.isGrounded = false;
         s.velocity.y = clamp(this.slopeVy, -2, 14);
         this.slopeVy = 0;
@@ -577,10 +577,10 @@ export class Kart implements IKart {
         if (impact > T.LAND_EVENT_MIN_IMPACT) {
           events.emit('kart:land', { kartId: this.id, impact });
         }
-        // Drift-Landung: Drift-Charge läuft weiter, Hop ist beendet
+        // Drift landing: drift charge keeps running, hop has ended
       }
     }
-    // Normale glätten
+    // Smooth the normal
     const target = s.isGrounded && normal && normal.lengthSq() > 0.5 ? normal : _identityNormal;
     const kn = 1 - Math.exp(-(s.isGrounded ? 12 : 4) * h);
     this.smoothNormal.lerp(target, kn);
@@ -596,12 +596,12 @@ export class Kart implements IKart {
     const s = this.state;
     const driftPressed = driftHeld && !this.prevDriftHeld && !this.hopActive;
 
-    // Hop starten (rein visuell, das Kart bleibt physikalisch am Boden)
+    // Start hop (purely visual, the kart physically stays on the ground)
     if (driftPressed && s.isGrounded && !s.isDrifting && s.speed >= PHYSICS.DRIFT_MIN_SPEED * 0.6) {
       this.hopActive = true;
       this.hopVel = PHYSICS.HOP_VELOCITY;
       this.hopSteer = Math.abs(steerIn) > 0.25 ? sign(steerIn) : 0;
-      // Verhindert Doppel-Hop im selben Frame über mehrere Substeps
+      // Prevents a double hop within the same frame across multiple substeps
       this.prevDriftHeld = true;
     }
 
@@ -613,7 +613,7 @@ export class Kart implements IKart {
         this.hopHeight = 0;
         this.hopVel = 0;
         this.hopActive = false;
-        // Landung: bei gehaltener Drifttaste + Lenkrichtung → Drift
+        // Landing: with the drift button held + a steering direction → drift
         if (driftHeld && this.hopSteer !== 0 && s.speed >= PHYSICS.DRIFT_MIN_SPEED && !locked) {
           this.startDrift(this.hopSteer);
         }
@@ -634,7 +634,7 @@ export class Kart implements IKart {
           s.driftTier = tier;
           events.emit('kart:driftTier', { kartId: this.id, tier });
         }
-        // Ladezustand innerhalb der aktuellen Stufe
+        // Charge state within the current tier
         const from = tier === 0 ? 0 : tiers[tier - 1];
         const to = tier < tiers.length ? tiers[tier] : tiers[tiers.length - 1] + 1;
         s.driftCharge = tier >= tiers.length ? 1 : clamp01((this.driftTime - from) / (to - from));
@@ -652,7 +652,7 @@ export class Kart implements IKart {
     events.emit('kart:driftStart', { kartId: this.id, direction });
   }
 
-  /** Drift beenden. `release` = freiwilliges Loslassen → Mini-Turbo entsprechend der Stufe. */
+  /** End drift. `release` = voluntary release → mini-turbo according to the tier. */
   private endDrift(release: boolean): void {
     const s = this.state;
     if (!s.isDrifting) return;
@@ -669,10 +669,10 @@ export class Kart implements IKart {
   }
 
   // ---------------------------------------------------------------------------
-  // Kollisionen
+  // Collisions
   // ---------------------------------------------------------------------------
 
-  /** Unsichtbare Bande an der Streckenkante (plus Wand-Oberflächen). */
+  /** Invisible wall at the track edge (plus wall surfaces). */
   private resolveWalls(q: TrackQuery, surfType: SurfaceType, h: number): void {
     void h;
     const s = this.state;
@@ -684,14 +684,14 @@ export class Kart implements IKart {
     if (Math.abs(lateral) <= limit) return;
 
     const side = sign(lateral);
-    // Rechts-Vektor horizontal normalisieren
+    // Normalize the right vector horizontally
     _right.set(smp.right.x, 0, smp.right.z);
     if (_right.lengthSq() < 1e-6) return;
     _right.normalize();
-    // Normale zeigt zur Streckenmitte
+    // Normal points toward the track center
     _n.copy(_right).multiplyScalar(-side);
 
-    // Position auf die Bande setzen
+    // Clamp position to the wall
     s.position.x = smp.position.x + _right.x * side * limit;
     s.position.z = smp.position.z + _right.z * side * limit;
 
@@ -703,7 +703,7 @@ export class Kart implements IKart {
       s.velocity.x -= (1 + PHYSICS.WALL_BOUNCE) * vn * _n.x;
       s.velocity.z -= (1 + PHYSICS.WALL_BOUNCE) * vn * _n.z;
       s.speed *= 1 - PHYSICS.WALL_SPEED_LOSS * frac;
-      // Kart etwas von der Wand weg drehen (rechte Wand → nach links = yaw+)
+      // Turn the kart slightly away from the wall (right wall → turn left = yaw+)
       this.yaw = wrapAngle(this.yaw + side * T.WALL_YAW_KICK * frac);
       this.updateForward();
       this.bumpLean += -side * T.LEAN_BUMP * frac;
@@ -745,7 +745,7 @@ export class Kart implements IKart {
         const rot = ob.rotationY ?? 0;
         const cs = Math.cos(rot);
         const sn = Math.sin(rot);
-        // In Box-Lokalkoordinaten (Rotation um -rot)
+        // In box-local coordinates (rotation by -rot)
         const lx = dx * cs - dz * sn;
         const lz = dx * sn + dz * cs;
         const cx = clamp(lx, -hs.x, hs.x);
@@ -753,7 +753,7 @@ export class Kart implements IKart {
         let lnx: number;
         let lnz: number;
         if (cx === lx && cz === lz) {
-          // Innerhalb der Box: entlang der geringsten Durchdringung raus
+          // Inside the box: push out along the shallowest penetration
           const ox = hs.x - Math.abs(lx);
           const oz = hs.z - Math.abs(lz);
           if (ox < oz) { lnx = sign(lx) || 1; lnz = 0; pen = ox + R; } else { lnx = 0; lnz = sign(lz) || 1; pen = oz + R; }
@@ -766,7 +766,7 @@ export class Kart implements IKart {
           lnz = ez / d;
           pen = R - d;
         }
-        // Zurück in Weltkoordinaten (Rotation um +rot)
+        // Back into world coordinates (rotation by +rot)
         nx = lnx * cs + lnz * sn;
         nz = -lnx * sn + lnz * cs;
       }
@@ -781,8 +781,8 @@ export class Kart implements IKart {
         s.velocity.x -= (1 + T.OBSTACLE_BOUNCE) * vn * nx;
         s.velocity.z -= (1 + T.OBSTACLE_BOUNCE) * vn * nz;
         s.speed *= 1 - PHYSICS.WALL_SPEED_LOSS * frac;
-        // Von der Kollisionsnormale weg drehen
-        const side = sign(nx * s.forward.z - nz * s.forward.x); // >0: Hindernis rechts
+        // Turn away from the collision normal
+        const side = sign(nx * s.forward.z - nz * s.forward.x); // >0: obstacle on the right
         this.yaw = wrapAngle(this.yaw + side * T.WALL_YAW_KICK * frac * 0.6);
         this.updateForward();
         this.bumpLean += -side * T.LEAN_BUMP * frac;
@@ -816,7 +816,7 @@ export class Kart implements IKart {
 
       let d = Math.sqrt(d2);
       if (d < 1e-4) {
-        // Exakt übereinander: seitlich trennen
+        // Exactly on top of each other: separate sideways
         dx = -s.forward.z; dz = s.forward.x; d = 1;
       }
       const nx = dx / d;
@@ -825,7 +825,7 @@ export class Kart implements IKart {
       const mB = other instanceof Kart ? other.mass : PHYSICS.KART_MASS * (0.7 + clamp01(o.character.stats.weight) * 0.8);
       const total = mA + mB;
 
-      // Positionskorrektur nach Masse
+      // Position correction by mass
       p.x += nx * pen * (mB / total);
       p.z += nz * pen * (mB / total);
       op.x -= nx * pen * (mA / total);
@@ -837,27 +837,27 @@ export class Kart implements IKart {
       if (vn < 0) {
         const impact = -vn;
         let j = -(1 + T.KART_RESTITUTION) * vn / (1 / mA + 1 / mB);
-        // Mindest-Rückmeldung, damit auch sanfte Berührungen spürbar sind
+        // Minimum response so even gentle touches are noticeable
         j = Math.max(j, T.KART_MIN_SEPARATION * (mA * mB) / total);
         s.velocity.x += nx * j / mA;
         s.velocity.z += nz * j / mA;
         o.velocity.x -= nx * j / mB;
         o.velocity.z -= nz * j / mB;
 
-        // Geschwindigkeitsverlust je nach Frontalität
+        // Speed loss depending on how head-on the impact is
         const myH = Math.max(0.01, Math.hypot(s.velocity.x, s.velocity.z));
         const otherH = Math.max(0.01, Math.hypot(o.velocity.x, o.velocity.z));
         s.speed *= 1 - 0.25 * clamp01(impact / myH) * (mB / total);
         o.speed *= 1 - 0.25 * clamp01(impact / otherH) * (mA / total);
 
-        // Sichtbare Rückmeldung: Neigung vom Stoß weg
+        // Visible feedback: lean away from the impact
         const side = sign(nx * s.forward.z - nz * s.forward.x);
         this.bumpLean += side * T.LEAN_BUMP * clamp01(impact / 8);
         if (other instanceof Kart) other.bumpLean -= side * T.LEAN_BUMP * clamp01(impact / 8);
 
         events.emit('kart:collide', { kartId: this.id, otherId: other.id, impulse: impact, position: p.clone() });
 
-        // Stern: Kontakt bringt das andere Kart ins Trudeln
+        // Star: contact sends the other kart into a spin
         const meStar = s.invincibleTimer > 0;
         const otherStar = o.invincibleTimer > 0;
         if (meStar && !otherStar) other.applyHit('spin', this.id);
@@ -867,7 +867,7 @@ export class Kart implements IKart {
   }
 
   // ---------------------------------------------------------------------------
-  // Fortschritt
+  // Progress
   // ---------------------------------------------------------------------------
 
   private updateProgress(q: TrackQuery, track: Track, h: number): void {
@@ -876,14 +876,14 @@ export class Kart implements IKart {
     const cps = track.checkpoints;
     const n = cps.length;
 
-    // Verpackungssichere Bewegung entlang t
+    // Wrap-safe movement along t
     let d = t - this.prevT;
     if (d > 0.5) d -= 1;
     else if (d < -0.5) d += 1;
 
     if (n > 0 && d !== 0) {
       if (d > 0) {
-        // Nächsten Checkpoint (vorwärts) prüfen
+        // Check the next checkpoint (forward)
         const next = (s.checkpointIndex + 1) % n;
         const cp = fract01(cps[next]);
         let fwdDist = fract01(cp - this.prevT);
@@ -893,7 +893,7 @@ export class Kart implements IKart {
           s.checkpointIndex = next;
         }
       } else {
-        // Aktuellen Checkpoint rückwärts überqueren
+        // Cross the current checkpoint backward
         const cp = fract01(cps[s.checkpointIndex]);
         const backDist = fract01(this.prevT - cp);
         if (backDist <= -d) {
@@ -910,7 +910,7 @@ export class Kart implements IKart {
     s.trackT = t;
     s.totalProgress = this.netCrossings + t;
 
-    // Falsche Richtung: Bewegung gegen die Tangente über längere Zeit
+    // Wrong way: moving against the tangent for an extended time
     const tg = q.sample.tangent;
     const along = s.velocity.x * tg.x + s.velocity.z * tg.z;
     if (along < -1.5) this.wrongWayTimer += h;
@@ -921,7 +921,7 @@ export class Kart implements IKart {
       events.emit('kart:wrongWay', { kartId: this.id, wrongWay: wrong });
     }
 
-    // Sicheren Respawn-Punkt merken (auf der Straße, richtige Richtung, am Boden)
+    // Remember a safe respawn point (on the road, correct direction, on the ground)
     if (s.isGrounded && !s.wrongWay && (s.surface === 'road' || s.surface === 'boost')
       && Math.abs(q.lateral) <= q.sample.halfWidth && s.stunTimer <= 0) {
       const dt = fract01(t - this.lastSafeT);
@@ -944,7 +944,7 @@ export class Kart implements IKart {
   }
 
   // ---------------------------------------------------------------------------
-  // Visuals & Transform
+  // Visuals & transform
   // ---------------------------------------------------------------------------
 
   private updateVisuals(dt: number): void {
@@ -952,13 +952,13 @@ export class Kart implements IKart {
     const v = s.visual;
     const speedRatio = clamp01(Math.abs(s.speed) / this.stats.maxSpeed);
 
-    // Neigung: Lenken (nach außen) + Drift (stärker) + Stoß-Impulse
+    // Lean: steering (outward) + drift (stronger) + bump impulses
     let leanTarget = -s.steer * T.LEAN_STEER * speedRatio;
     if (s.isDrifting) leanTarget += -s.driftDirection * T.LEAN_DRIFT * (0.7 + 0.3 * s.steer * s.driftDirection);
     this.bumpLean = damp(this.bumpLean, 0, 7, dt);
     v.lean = damp(v.lean, leanTarget + this.bumpLean, 9, dt);
 
-    // Nicken: Beschleunigung (Nase hoch = negativ) / Bremsen (Nase runter = positiv) + Landung
+    // Pitch: acceleration (nose up = negative) / braking (nose down = positive) + landing
     const accel = (s.speed - this.prevSpeed) / dt;
     this.prevSpeed = s.speed;
     this.accelSmooth = damp(this.accelSmooth, clamp(accel, -40, 40), 6, dt);
@@ -966,15 +966,15 @@ export class Kart implements IKart {
     const pitchTarget = clamp(-this.accelSmooth * 0.008, -0.16, 0.16) + this.landPitch + (s.isGrounded ? 0 : -clamp(s.velocity.y * 0.02, -0.25, 0.25));
     v.pitch = damp(v.pitch, pitchTarget, 8, dt);
 
-    // Lenkeinschlag
+    // Steering angle
     const steerTarget = s.isDrifting ? s.driftDirection * 0.35 + s.steer * 0.2 : s.steer * 0.42;
     v.steerAngle = damp(v.steerAngle, steerTarget, 14, dt);
 
-    // Radrotation
+    // Wheel rotation
     v.wheelSpin += (s.speed / T.WHEEL_RADIUS) * dt;
     if (v.wheelSpin > Math.PI * 2000 || v.wheelSpin < -Math.PI * 2000) v.wheelSpin = v.wheelSpin % (Math.PI * 2);
 
-    // Hop (visuell, aus updateDrift) + Explosions-/Flip-Lift als eigener visueller Sprung
+    // Hop (visual, from updateDrift) + explosion/flip lift as its own visual jump
     if (this.explodeLift !== 0 && !this.hopActive) {
       this.hopHeight += this.explodeLift * dt;
       this.explodeLift -= PHYSICS.GRAVITY * dt;
@@ -982,7 +982,7 @@ export class Kart implements IKart {
     }
     v.hopHeight = Math.max(0, this.hopHeight);
 
-    // Treffer-Animationen
+    // Hit animations
     if (s.stunTimer > 0 && s.stunKind) {
       const pr = clamp01(1 - s.stunTimer / this.stunDuration);
       switch (s.stunKind) {
@@ -1014,20 +1014,20 @@ export class Kart implements IKart {
       v.squash = damp(v.squash, 1, 10, dt);
     }
 
-    // Blitz-Schrumpfen
+    // Lightning shrink
     const scaleTarget = s.shrinkTimer > 0 ? 0.55 : 1;
     v.scale = damp(v.scale, scaleTarget, 8, dt);
   }
 
-  /** Group-Transform aus Position, Vorwärtsrichtung und geglätteter Bodennormale. */
+  /** Group transform from position, forward direction, and smoothed ground normal. */
   private syncGroup(): void {
     const s = this.state;
     _up.copy(this.smoothNormal);
-    // Vorwärts auf die Bodenebene projizieren
+    // Project forward onto the ground plane
     _fwd.copy(s.forward).addScaledVector(_up, -s.forward.dot(_up));
     if (_fwd.lengthSq() < 1e-6) _fwd.copy(s.forward);
     _fwd.normalize();
-    // Lokale Achsen: z = -forward, x = up × z
+    // Local axes: z = -forward, x = up × z
     _c.copy(_fwd).multiplyScalar(-1);
     _a.crossVectors(_up, _c).normalize();
     _b.crossVectors(_c, _a).normalize();

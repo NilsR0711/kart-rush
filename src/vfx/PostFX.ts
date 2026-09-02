@@ -1,16 +1,16 @@
 /**
- * PostFX – Nachbearbeitungs-Pipeline:
- *   RenderPass → UnrealBloomPass (dezent) → SpeedFX (radiale Unschärfe,
- *   Vignette, minimale chromatische Aberration) → OutputPass.
+ * PostFX – post-processing pipeline:
+ *   RenderPass → UnrealBloomPass (subtle) → SpeedFX (radial blur,
+ *   vignette, minimal chromatic aberration) → OutputPass.
  *
- * Anforderungen an den Renderer (vom Orchestrator zu setzen):
+ * Requirements for the renderer (to be set by the orchestrator):
  *   renderer.toneMapping      = THREE.ACESFilmicToneMapping
  *   renderer.toneMappingExposure = 1.0 (…1.1)
  *   renderer.outputColorSpace = THREE.SRGBColorSpace
  *   renderer.shadowMap.enabled = true
  *   renderer.shadowMap.type    = THREE.PCFSoftShadowMap
- * Der OutputPass übernimmt Tone-Mapping + sRGB-Konvertierung am Ende der Kette,
- * daher darf `renderer.render()` NICHT zusätzlich aufgerufen werden – nur
+ * The OutputPass handles tone mapping + sRGB conversion at the end of the chain,
+ * so `renderer.render()` must NOT be called additionally – only
  * `postfx.render(dt)`.
  */
 import * as THREE from 'three';
@@ -22,7 +22,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 export type PostFXQuality = 'low' | 'medium' | 'high';
 
-/** Radiale Bewegungsunschärfe + Vignette + chromatische Aberration */
+/** Radial motion blur + vignette + chromatic aberration */
 const SpeedFXShader = {
   name: 'SpeedFX',
   uniforms: {
@@ -45,7 +45,7 @@ const SpeedFXShader = {
     uniform float uAspect;
     varying vec2 vUv;
 
-    // Kleines Dither-Rauschen gegen Banding in den Blur-Taps
+    // Small dither noise to reduce banding in the blur taps
     float hash(vec2 p) {
       return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453);
     }
@@ -56,7 +56,7 @@ const SpeedFXShader = {
       vec2 aspectVec = vec2(uAspect, 1.0);
       float dist = length(toCenter * aspectVec) * 1.15;
 
-      // Radiale Unschärfe: Stärke wächst quadratisch zum Rand
+      // Radial blur: strength grows quadratically toward the edge
       float blurAmount = uStrength * dist * dist * 0.09;
       vec3 col = vec3(0.0);
       const int TAPS = 10;
@@ -66,7 +66,7 @@ const SpeedFXShader = {
         float f = (float(i) + jitter) / float(TAPS);
         vec2 uv = vUv + toCenter * blurAmount * f;
         float w = 1.0 - f * 0.5;
-        // Chromatische Aberration: Kanäle leicht radial versetzen
+        // Chromatic aberration: offset channels slightly radially
         float ca = (0.0008 + uStrength * 0.0035) * dist;
         vec2 dir = normalize(toCenter + 1e-5);
         col.r += texture2D(tDiffuse, uv + dir * ca).r * w;
@@ -76,13 +76,13 @@ const SpeedFXShader = {
       }
       col /= total;
 
-      // Vignette: Grund-Vignette + stärkere beim Boost, Boost tönt den Rand leicht warm
+      // Vignette: base vignette + stronger on boost, boost tints the edge slightly warm
       float vig = smoothstep(0.35, 1.25, dist);
       float vigStrength = 0.28 + uStrength * 0.4;
       vec3 vigColor = mix(vec3(0.0), vec3(0.18, 0.06, 0.0), uStrength);
       col = mix(col, vigColor, vig * vigStrength);
 
-      // Speedlines-Schimmer am Rand bei Boost
+      // Speedline shimmer at the edge on boost
       float angle = atan(toCenter.y, toCenter.x * uAspect);
       float lines = pow(abs(sin(angle * 36.0 + uTime * 40.0)), 32.0) * pow(abs(sin(angle * 7.0 - uTime * 3.0)), 2.0);
       col += lines * smoothstep(0.55, 1.2, dist) * uStrength * 0.06;
@@ -127,7 +127,7 @@ export class PostFX {
     this.setQuality('high');
   }
 
-  /** Kamera austauschen (z. B. nach Rig-Wechsel) */
+  /** Swap the camera (e.g. after a rig change) */
   setCamera(camera: THREE.Camera): void {
     this.renderPass.camera = camera;
   }
@@ -136,7 +136,7 @@ export class PostFX {
     this.renderPass.scene = scene;
   }
 
-  /** Boost-Intensität 0..1 (steuert Unschärfe, Vignette, Aberration) */
+  /** Boost intensity 0..1 (controls blur, vignette, aberration) */
   setBoost(intensity: number): void {
     this.boost = THREE.MathUtils.clamp(intensity, 0, 1);
   }

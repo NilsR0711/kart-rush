@@ -1,14 +1,14 @@
 /**
- * TrackBuilder: baut aus einer TrackDef die komplette Strecke (Straße, Terrain,
- * Deko) und implementiert die `Track`-Schnittstelle aus core/types.
+ * TrackBuilder: builds the complete track (road, terrain, decorations) from
+ * a TrackDef and implements the `Track` interface from core/types.
  *
- * Performance-Vertrag für die Abfragen (siehe auch spatial.ts):
- * - `sample(t)` und `closestPoint(pos)` liefern gepoolte Objekte (Ring mit 8
- *   Einträgen). Ein Rückgabewert ist gültig, bis dieselbe Methode 8-mal erneut
- *   aufgerufen wurde – bei Bedarf kopieren.
- * - `surfaceAt(pos)` liefert ein gepooltes SurfaceInfo (Ring mit 8 Einträgen),
- *   dieselbe Regel.
- * - Keine Allokationen pro Aufruf.
+ * Performance contract for the queries (see also spatial.ts):
+ * - `sample(t)` and `closestPoint(pos)` return pooled objects (ring of 8
+ *   entries). A return value is valid until the same method has been
+ *   called again 8 times - copy if you need to keep it longer.
+ * - `surfaceAt(pos)` returns a pooled SurfaceInfo (ring of 8 entries),
+ *   same rule.
+ * - No allocations per call.
  */
 import * as THREE from 'three';
 import { RACE } from '../core/constants';
@@ -33,15 +33,15 @@ import { createTrackTextures } from './textures';
 export { createTrackLighting, type TrackLighting } from './lighting';
 export { createSky, type SkyMesh } from './sky';
 
-/** Ab dieser horizontalen Entfernung zur Mittellinie meldet surfaceAt 'wall'. */
+/** Beyond this horizontal distance from the centerline, surfaceAt reports 'wall'. */
 export const WALL_DISTANCE = 80;
-/** Anzahl der Minimap-Punkte */
+/** Number of minimap points */
 const MINIMAP_POINTS = 200;
 const SURFACE_POOL = 8;
 
 /**
- * Flachstellen je Strecke (See, Oase, Pyramide, Ruine) – Positionen relativ zur
- * Strecken-Bounding-Box, damit sie sicher außerhalb der Fahrbahn liegen.
+ * Flat spots per track (lake, oasis, pyramid, ruin) - positions relative to
+ * the track bounding box, so they safely stay outside the road.
  */
 function flatSpotsFor(layout: TrackLayout, sampler: TrackSampler): FlatSpot[] {
   const b = sampler.bounds;
@@ -49,16 +49,16 @@ function flatSpotsFor(layout: TrackLayout, sampler: TrackSampler): FlatSpot[] {
   const cz = (b.minZ + b.maxZ) / 2;
   switch (layout.id) {
     case 'sunny-circuit':
-      // See südlich der Strecke (außerhalb des Wall-Radius)
+      // Lake south of the track (outside the wall radius)
       return [{ x: cx + 40, z: b.minZ - 150, radius: 55, y: -3 }];
     case 'dune-drift': {
-      // Oase am streckenfernsten Punkt im Inneren der Bounding-Box
+      // Oasis at the point farthest from the track inside the bounding box
       const inner = mostInteriorPoint(sampler);
       return [
         { x: inner.x, z: inner.z, radius: Math.max(10, Math.min(22, inner.distance - 34)), y: inner.y - 1 },
-        // Pyramide weit im Süden
+        // Pyramid far to the south
         { x: cx + 30, z: b.minZ - 190, radius: 90, y: 0 },
-        // Ruine im Westen
+        // Ruin in the west
         { x: b.minX - 120, z: cz - 40, radius: 20, y: 2 },
       ];
     }
@@ -68,8 +68,8 @@ function flatSpotsFor(layout: TrackLayout, sampler: TrackSampler): FlatSpot[] {
 }
 
 /**
- * Punkt innerhalb der Strecken-Bounding-Box mit maximalem Abstand zur Mittellinie
- * (Rastersuche, 8 m). Liefert zusätzlich die Straßenhöhe des nächsten Abschnitts.
+ * Point inside the track bounding box with maximum distance to the centerline
+ * (grid search, 8 m). Also returns the road height of the nearest section.
  */
 function mostInteriorPoint(sampler: TrackSampler): { x: number; z: number; y: number; distance: number } {
   const b = sampler.bounds;
@@ -85,7 +85,7 @@ function mostInteriorPoint(sampler: TrackSampler): { x: number; z: number; y: nu
   return best;
 }
 
-/** Boost-Pad-Trefferprüfung in Streckenkoordinaten (t, lateral). */
+/** Boost pad hit test in track coordinates (t, lateral). */
 interface PadZone {
   t: number;
   halfLenT: number;
@@ -120,22 +120,22 @@ class BuiltTrack implements Track {
     this.def = def;
     const anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
 
-    // --- Mittellinie & Sampler ---
+    // --- Centerline & sampler ---
     const { curve, sampler } = buildSamplerFromLayout(layout, 2048);
     this.curve = curve;
     this.sampler = sampler;
     this.length = sampler.length;
 
-    // --- Terrain-Höhenfeld ---
+    // --- Terrain height field ---
     const flatSpots = flatSpotsFor(layout, sampler);
     this.field = new TerrainField({ theme: def.theme, layout, sampler, flatSpots });
 
-    // --- Lücke (Void) ---
+    // --- Gap (void) ---
     this.hasGap = !!layout.gap;
     this.gap0 = layout.gap ? layout.gap.t : 0;
     this.gap1 = layout.gap ? layout.gap.t + layout.gap.length / sampler.length : 0;
 
-    // --- Szene ---
+    // --- Scene ---
     this.group = new THREE.Group();
     this.group.name = `Track:${def.id}`;
 
@@ -174,7 +174,7 @@ class BuiltTrack implements Track {
     this.updaters.push(deco.update);
     this.obstacles = deco.colliders;
 
-    // --- Gameplay-Daten ---
+    // --- Gameplay data ---
     this.startSlots = this.buildStartSlots();
     this.checkpoints = layout.checkpoints.slice().sort((a, b) => a - b);
     if (this.checkpoints[0] !== 0) this.checkpoints[0] = 0;
@@ -187,7 +187,7 @@ class BuiltTrack implements Track {
   }
 
   // -------------------------------------------------------------------------
-  // Abfragen
+  // Queries
   // -------------------------------------------------------------------------
 
   sample(t: number): TrackSample {
@@ -199,11 +199,11 @@ class BuiltTrack implements Track {
   }
 
   /**
-   * Oberfläche an einer Weltposition:
-   * - innerhalb der Straßenbreite: 'road' (Höhe inkl. Überhöhung) bzw. 'boost' auf Pads,
-   *   'void' in der Sprung-Lücke (Höhe = Schluchtboden)
-   * - daneben bis 80 m: 'offroad' (Terrainhöhe)
-   * - weiter als 80 m: 'wall' (unsichtbare Begrenzung)
+   * Surface at a world position:
+   * - within the road width: 'road' (height incl. banking) or 'boost' on pads,
+   *   'void' in the jump gap (height = ravine floor)
+   * - beside it up to 80 m: 'offroad' (terrain height)
+   * - beyond 80 m: 'wall' (invisible boundary)
    */
   surfaceAt(position: THREE.Vector3): SurfaceInfo {
     const out = this.surfacePool[(this.surfacePoolIdx = (this.surfacePoolIdx + 1) % SURFACE_POOL)];
@@ -248,10 +248,10 @@ class BuiltTrack implements Track {
   }
 
   // -------------------------------------------------------------------------
-  // Gameplay-Daten
+  // Gameplay data
   // -------------------------------------------------------------------------
 
-  /** 8 Start-Slots in zwei versetzten Spalten hinter der Ziellinie. */
+  /** 8 start slots in two staggered columns behind the finish line. */
   private buildStartSlots(): StartSlot[] {
     const slots: StartSlot[] = [];
     const L = this.sampler.length;
@@ -269,7 +269,7 @@ class BuiltTrack implements Track {
     return slots;
   }
 
-  /** Item-Box-Reihen: 5 Boxen quer über die Straße, leicht schwebend. */
+  /** Item box rows: 5 boxes across the road, slightly hovering. */
   private buildItemBoxSpawns(layout: TrackLayout): THREE.Vector3[] {
     const out: THREE.Vector3[] = [];
     for (const t of layout.itemRows) {
@@ -293,7 +293,7 @@ class BuiltTrack implements Track {
     const maxX = b.maxX + margin;
     const minZ = b.minZ - margin;
     const maxZ = b.maxZ + margin;
-    // Quadratischer Bereich, damit die Minimap nicht verzerrt
+    // Square area so the minimap isn't distorted
     const span = Math.max(maxX - minX, maxZ - minZ);
     const cx = (minX + maxX) / 2;
     const cz = (minZ + maxZ) / 2;
@@ -309,7 +309,7 @@ class BuiltTrack implements Track {
   }
 
   // -------------------------------------------------------------------------
-  // Lebenszyklus
+  // Lifecycle
   // -------------------------------------------------------------------------
 
   update(dt: number, elapsed: number): void {
@@ -326,8 +326,8 @@ class BuiltTrack implements Track {
 }
 
 /**
- * Baut die Strecke zu einer TrackDef. `renderer` wird optional für die
- * Anisotropie der Texturen verwendet.
+ * Builds the track for a TrackDef. `renderer` is optionally used for the
+ * anisotropy of the textures.
  */
 export function buildTrack(def: TrackDef, renderer?: THREE.WebGLRenderer): Track {
   const layout = getLayout(def.id);

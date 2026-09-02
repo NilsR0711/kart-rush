@@ -1,7 +1,7 @@
 /**
- * Renn-HUD: Position, Runde/Zeiten, Item-Slot, Tacho, Drift, Minimap,
- * Falsche-Richtung-Warnung, Banner und Countdown.
- * `update()` wird jeden Frame gerufen – DOM wird nur bei Änderungen berührt.
+ * Race HUD: position, lap/times, item slot, speedometer, drift, minimap,
+ * wrong-way warning, banner and countdown.
+ * `update()` is called every frame – the DOM is only touched on changes.
  */
 import type { HudData } from '../../core/types';
 import { el, svg, setText, toggleClass, replayAnimation } from '../dom';
@@ -55,7 +55,7 @@ export class Hud {
   constructor() {
     this.element = el('div', 'kr-hud');
 
-    // Position unten links
+    // Position, bottom left
     this.posBlock = el('div', 'kr-hud-corner kr-pos');
     this.posNum = el('div', 'kr-pos-num');
     this.posNumText = document.createTextNode('');
@@ -65,7 +65,7 @@ export class Hud {
     posTotal.appendChild(this.posTotalText);
     this.posBlock.append(this.posNum, posTotal);
 
-    // Runde + Zeiten oben rechts
+    // Lap + times, top right
     const laps = el('div', 'kr-hud-corner kr-laps');
     this.lapLabel = el('div', 'kr-lap-label');
     this.lapText = document.createTextNode('');
@@ -76,7 +76,7 @@ export class Hud {
     this.bestTimeText = this.addTimeRow(times, 'Best', 'kr-time--best');
     laps.append(this.lapLabel, times);
 
-    // Falsche Richtung
+    // Wrong way
     this.wrongWay = el('div', 'kr-wrongway');
     this.wrongWay.append(svg(TURN_ICON), el('span', undefined, 'Wrong way!'));
 
@@ -142,7 +142,7 @@ export class Hud {
       replayAnimation(this.lapLabel, 'kr-anim-pop');
     }
 
-    // Zeiten nur bei Millisekunden-Änderung schreiben
+    // Only write times on a millisecond change
     const raceMs = Math.floor(data.raceTime * 1000);
     if (raceMs !== last.raceTimeMs) {
       last.raceTimeMs = raceMs;
@@ -170,7 +170,7 @@ export class Hud {
     this.minimap.update(data.minimapKarts);
   }
 
-  /** Große Countdown-Ziffer (3/2/1) bzw. „LOS!“ bei 0 */
+  /** Large countdown digit (3/2/1), or "GO!" at 0 */
   showCountdown(value: number): void {
     window.clearTimeout(this.countdownTimer);
     const isGo = value <= 0;
@@ -180,7 +180,7 @@ export class Hud {
     this.countdownTimer = window.setTimeout(() => this.countdown.classList.remove('is-visible'), COUNTDOWN_VISIBLE_MS);
   }
 
-  /** Banner-Nachricht (Runde, letzte Runde, Info) */
+  /** Banner message (lap, final lap, info) */
   notify(text: string, kind: BannerKind = 'info'): void {
     window.clearTimeout(this.bannerTimer);
     this.bannerLayer.replaceChildren();

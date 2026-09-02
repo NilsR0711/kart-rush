@@ -1,12 +1,12 @@
 /**
- * Prozedurale Rausch-Funktionen (ohne externe Abhängigkeiten).
- * - mulberry32: deterministischer Zufallsgenerator (für reproduzierbare Deko-Platzierung)
- * - SimplexNoise2D: klassisches 2D-Simplex-Rauschen nach Gustavson, -1..1
- * - fbm: fraktale Summe mehrerer Oktaven
- * - hash2: schneller 2D-Hash 0..1 (für Blumen-Tupfer, Sterne usw.)
+ * Procedural noise functions (no external dependencies).
+ * - mulberry32: deterministic random generator (for reproducible decoration placement)
+ * - SimplexNoise2D: classic 2D simplex noise after Gustavson, -1..1
+ * - fbm: fractal sum of multiple octaves
+ * - hash2: fast 2D hash 0..1 (for flower dots, stars, etc.)
  */
 
-/** Kleiner, schneller PRNG. Liefert Funktion, die Werte in [0,1) erzeugt. */
+/** Small, fast PRNG. Returns a function that produces values in [0,1). */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -18,7 +18,7 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/** Deterministischer 2D-Hash in [0,1). */
+/** Deterministic 2D hash in [0,1). */
 export function hash2(x: number, y: number): number {
   let h = (Math.imul(Math.floor(x) | 0, 374761393) + Math.imul(Math.floor(y) | 0, 668265263)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -34,7 +34,7 @@ const GRAD2: ReadonlyArray<readonly [number, number]> = [
 const F2 = 0.5 * (Math.sqrt(3) - 1);
 const G2 = (3 - Math.sqrt(3)) / 6;
 
-/** 2D-Simplex-Rauschen mit seed-abhängiger Permutationstabelle. */
+/** 2D simplex noise with a seed-dependent permutation table. */
 export class SimplexNoise2D {
   private readonly perm = new Uint8Array(512);
 
@@ -52,7 +52,7 @@ export class SimplexNoise2D {
     for (let i = 0; i < 512; i++) this.perm[i] = p[i & 255];
   }
 
-  /** Rauschwert in etwa -1..1 */
+  /** Noise value roughly -1..1 */
   noise(xin: number, yin: number): number {
     const perm = this.perm;
     const s = (xin + yin) * F2;
@@ -102,8 +102,8 @@ export class SimplexNoise2D {
   }
 
   /**
-   * Fraktales Rauschen (fBm). Ergebnis ungefähr -1..1.
-   * @param frequency Grundfrequenz (1/Meter)
+   * Fractal noise (fBm). Result approximately -1..1.
+   * @param frequency Base frequency (1/meter)
    */
   fbm(x: number, y: number, octaves: number, frequency: number, lacunarity = 2, gain = 0.5): number {
     let amp = 1;
@@ -119,7 +119,7 @@ export class SimplexNoise2D {
     return sum / norm;
   }
 
-  /** Ridged-Noise (0..1) für Bergkämme. */
+  /** Ridged noise (0..1) for mountain ridges. */
   ridged(x: number, y: number, octaves: number, frequency: number): number {
     let amp = 1;
     let freq = frequency;
@@ -136,7 +136,7 @@ export class SimplexNoise2D {
   }
 }
 
-/** Glatte Hermite-Interpolation 0..1 zwischen edge0 und edge1. */
+/** Smooth Hermite interpolation 0..1 between edge0 and edge1. */
 export function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);

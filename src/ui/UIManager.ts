@@ -1,7 +1,7 @@
 import { ordinal } from './format';
 /**
- * UIManager – zentrale Fassade für alle DOM-Overlays (Menüs, HUD, Pause, Ergebnisse).
- * Wird vom Orchestrator gesteuert; reagiert selbst auf `race:lap` und `race:finish`.
+ * UIManager – central facade for all DOM overlays (menus, HUD, pause, results).
+ * Controlled by the orchestrator; reacts on its own to `race:lap` and `race:finish`.
  */
 import type { CharacterDef, HudData, RaceResult, TrackDef } from '../core/types';
 import { events } from '../core/events';
@@ -18,7 +18,7 @@ import { PauseScreen, type PauseChoice } from './screens/PauseScreen';
 import { ResultsScreen, type ResultsChoice } from './screens/ResultsScreen';
 
 export class UIManager {
-  /** Container über dem WebGL-Canvas */
+  /** Container above the WebGL canvas */
   readonly container: HTMLElement;
 
   private readonly hud: Hud;
@@ -29,7 +29,7 @@ export class UIManager {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (!this.activeScreen || this.activeScreen.isSettled) return;
-    // Browser-Standardverhalten für Leertaste/Pfeile unterdrücken (Scrollen)
+    // Suppress the browser's default behavior for space/arrow keys (scrolling)
     this.activeScreen.handleKey(event);
   };
 
@@ -61,27 +61,27 @@ export class UIManager {
   // Screens
   // ---------------------------------------------------------------------
 
-  /** Titelbildschirm – aufgelöst bei Enter oder Klick. */
+  /** Title screen – resolved on Enter or click. */
   showTitle(): Promise<void> {
     return this.open(new TitleScreen());
   }
 
-  /** Charakterauswahl (8 Karten) */
+  /** Character select (8 cards) */
   showCharacterSelect(chars: CharacterDef[]): Promise<CharacterDef> {
     return this.open(new CharacterSelect(chars));
   }
 
-  /** Streckenauswahl (4 Karten) */
+  /** Track select (4 cards) */
   showTrackSelect(tracks: TrackDef[]): Promise<TrackDef> {
     return this.open(new TrackSelect(tracks));
   }
 
-  /** Pausemenü – Escape entspricht „Weiter“. */
+  /** Pause menu – Escape acts as "Resume". */
   showPause(): Promise<PauseChoice> {
     return this.open(new PauseScreen());
   }
 
-  /** Ergebnisbildschirm nach dem Rennen. */
+  /** Results screen after the race. */
   showResults(results: RaceResult[], playerId: string): Promise<ResultsChoice> {
     this.hud.hide();
     return this.open(new ResultsScreen(results, playerId));
@@ -107,22 +107,22 @@ export class UIManager {
     this.hud.hide();
   }
 
-  /** Jeden Frame aufrufen – aktualisiert nur geänderte DOM-Knoten. */
+  /** Call every frame – only updates changed DOM nodes. */
   updateHud(data: HudData): void {
     this.hud.update(data);
   }
 
-  /** Streckenpunkte (0..1) einmalig setzen. */
+  /** Set track points (0..1) once. */
   setMinimapTrack(points: MinimapPoint[]): void {
     this.hud.setMinimapTrack(points);
   }
 
-  /** Countdown-Ziffer 3/2/1, 0 = „LOS!“ */
+  /** Countdown digit 3/2/1, 0 = "GO!" */
   showCountdown(value: number): void {
     this.hud.showCountdown(value);
   }
 
-  /** Banner-Nachricht im HUD */
+  /** Banner message in the HUD */
   notify(text: string, kind: BannerKind = 'info'): void {
     this.hud.notify(text, kind);
   }
@@ -130,8 +130,8 @@ export class UIManager {
   // ---------------------------------------------------------------------
 
   private open<T>(screen: Screen<T>): Promise<T> {
-    if (this.disposed) return Promise.reject(new Error('UIManager wurde bereits entsorgt'));
-    // Ein noch offener Screen wird ersetzt (z. B. Pause → Ergebnisse)
+    if (this.disposed) return Promise.reject(new Error('UIManager has already been disposed'));
+    // A still-open screen gets replaced (e.g. Pause → Results)
     if (this.activeScreen && !this.activeScreen.isSettled) this.activeScreen.dispose();
     this.activeScreen = screen as Screen<unknown>;
     return screen.mount(this.container).finally(() => {

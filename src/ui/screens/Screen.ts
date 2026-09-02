@@ -1,6 +1,6 @@
 /**
- * Basisklasse für alle Vollbild-Screens (Titel, Auswahl, Pause, Ergebnisse).
- * Ein Screen ist ein DOM-Overlay, das genau einmal ein Ergebnis liefert.
+ * Base class for all fullscreen screens (title, select, pause, results).
+ * A screen is a DOM overlay that yields exactly one result.
  */
 import { el } from '../dom';
 import { events } from '../../core/events';
@@ -9,7 +9,7 @@ const EXIT_ANIMATION_MS = 320;
 
 export abstract class Screen<T> {
   readonly element: HTMLElement;
-  /** Wird aufgelöst, sobald der Nutzer eine Entscheidung getroffen hat. */
+  /** Resolves as soon as the user has made a decision. */
   readonly result: Promise<T>;
 
   private resolveResult: ((value: T) => void) | null = null;
@@ -23,20 +23,20 @@ export abstract class Screen<T> {
     });
   }
 
-  /** Hängt den Screen in den Container und liefert das Ergebnis-Promise. */
+  /** Mounts the screen into the container and returns the result promise. */
   mount(parent: HTMLElement): Promise<T> {
     parent.appendChild(this.element);
     this.onMount();
     return this.result;
   }
 
-  /** Tastatureingaben werden vom UIManager an den aktiven Screen delegiert. */
+  /** Keyboard input is delegated by the UIManager to the active screen. */
   abstract handleKey(event: KeyboardEvent): void;
 
-  /** Hook nach dem Einhängen (z. B. Fokus setzen). */
+  /** Hook run after mounting (e.g. to set focus). */
   protected onMount(): void {}
 
-  /** Beendet den Screen mit einem Ergebnis, spielt die Ausblend-Animation. */
+  /** Ends the screen with a result, plays the fade-out animation. */
   protected finish(value: T): void {
     if (this.settled) return;
     this.settled = true;
@@ -45,7 +45,7 @@ export abstract class Screen<T> {
     this.resolveResult?.(value);
   }
 
-  /** Sofort entfernen (ohne Animation) – z. B. bei dispose() des UIManagers. */
+  /** Removes immediately (without animation) – e.g. on the UIManager's dispose(). */
   dispose(): void {
     window.clearTimeout(this.removeTimer);
     this.element.remove();
@@ -55,7 +55,7 @@ export abstract class Screen<T> {
     return this.settled;
   }
 
-  /** Hilfsfunktionen für Audio-Feedback bei Navigation */
+  /** Helper functions for audio feedback on navigation */
   protected emitSelect(): void {
     events.emit('ui:select', {});
   }
@@ -67,7 +67,7 @@ export abstract class Screen<T> {
   }
 }
 
-/** Erzeugt den animierten Menü-Hintergrund mit schwebenden Blasen. */
+/** Creates the animated menu background with floating bubbles. */
 export function createMenuBackground(variant: 'cool' | 'warm' | 'night' = 'cool'): HTMLElement {
   const bg = el('div', `kr-bg${variant === 'cool' ? '' : ` kr-bg--${variant}`}`);
   for (let i = 0; i < 9; i++) {
@@ -84,7 +84,7 @@ export function createMenuBackground(variant: 'cool' | 'warm' | 'night' = 'cool'
   return bg;
 }
 
-/** Erkennt Navigations-Tasten (Pfeile + WASD) und liefert die Richtung. */
+/** Detects navigation keys (arrows + WASD) and returns the direction. */
 export function navDirection(event: KeyboardEvent): 'left' | 'right' | 'up' | 'down' | null {
   switch (event.key) {
     case 'ArrowLeft':

@@ -1,5 +1,5 @@
 /**
- * Charakterauswahl: 4×2-Raster mit Stat-Balken und großer Vorschau rechts.
+ * Character select: 4x2 grid with stat bars and a large preview on the right.
  */
 import type { CharacterDef } from '../../core/types';
 import { el, svg } from '../dom';

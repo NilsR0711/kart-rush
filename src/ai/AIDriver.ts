@@ -1,8 +1,8 @@
 /**
- * AIDriver – KI-Fahrer für ein Kart. Berechnet ausschließlich `KartInput`
- * (kein Cheat-Speed): Fahrlinie mit Lookahead, Kurven anschneiden, Driften,
- * Ausweichen vor Gefahren/Karts, Item-Einsatz, Rubber-Banding und
- * Stuck-Erkennung. Persönlichkeit deterministisch über Seed.
+ * AIDriver – AI driver for a kart. Computes only `KartInput`
+ * (no cheat speed): racing line with lookahead, cutting corners, drifting,
+ * avoiding hazards/karts, item usage, rubber-banding and
+ * stuck detection. Personality deterministic via seed.
  */
 import * as THREE from 'three';
 import type { IKart, KartInput, Track } from '../core/types';
@@ -13,25 +13,25 @@ import { mulberry32, SmoothNoise } from './random';
 
 export type AIDifficulty = 'easy' | 'medium' | 'hard';
 
-/** Schwierigkeits-Parameter */
+/** Difficulty parameters */
 interface DifficultyProfile {
-  /** Maximales Gas (0..1) */
+  /** Maximum throttle (0..1) */
   throttleMax: number;
-  /** P-Verstärkung der Lenkung */
+  /** P gain of steering */
   steerGain: number;
-  /** Lookahead-Zeit (s) bei niedriger / hoher Geschwindigkeit */
+  /** Lookahead time (s) at low / high speed */
   lookaheadMin: number;
   lookaheadMax: number;
-  /** Wahrscheinlichkeit, in einer geeigneten Kurve zu driften */
+  /** Probability of drifting in a suitable corner */
   driftProbability: number;
-  /** Reaktionsverzögerung für Items (s) min/max */
+  /** Reaction delay for items (s) min/max */
   reactionMin: number;
   reactionMax: number;
-  /** Stärke des Rubber-Bandings (Gas-Reduktion, wenn weit vor dem Spieler) */
+  /** Strength of rubber-banding (throttle reduction when far ahead of the player) */
   rubberStrength: number;
-  /** Amplitude des Linien-Rauschens (Anteil der halben Breite) */
+  /** Amplitude of line noise (fraction of half-width) */
   lineNoise: number;
-  /** Erlaubte Querbeschleunigung (m/s²) – bestimmt Kurvenbremsen */
+  /** Allowed lateral acceleration (m/s²) – determines corner braking */
   lateralAccel: number;
 }
 
@@ -75,41 +75,41 @@ const PROFILES: Record<AIDifficulty, DifficultyProfile> = {
 };
 
 // Tuning
-/** Krümmung (rad/m), ab der ein Drift eingeleitet wird (≈ Kurvenradius 40 m) */
+/** Curvature (rad/m) above which a drift is initiated (≈ corner radius 40 m) */
 const DRIFT_CURVATURE = 0.025;
-/** Drift abbrechen, wenn das Kart deutlich stärker eindreht als die Linie verlangt (rad) */
+/** Abort drift when the kart turns in significantly more sharply than the line requires (rad) */
 const DRIFT_OVERROTATE_ANGLE = 0.4;
-/** Maximale Sehnenhöhe des Lookahead-Punkts (Anteil der halben Breite) – hält die Linie in engen Kurven auf der Straße */
+/** Maximum sagitta of the lookahead point (fraction of half-width) – keeps the line on the road in tight corners */
 const LOOKAHEAD_SAGITTA = 0.5;
-/** Maximale Driftdauer (danach Mini-Turbo auslösen) */
+/** Maximum drift duration (after which a mini-turbo is triggered) */
 const DRIFT_MAX_TIME = PHYSICS.DRIFT_TIER_TIME[2] + 0.3;
 const DRIFT_COOLDOWN = 0.45;
-/** Längere Pause nach einem abgebrochenen (überdrehten) Drift */
+/** Longer pause after an aborted (over-rotated) drift */
 const DRIFT_ABORT_COOLDOWN = 1.3;
-/** Sichtweite für Gefahren / Hindernisse */
+/** Visibility range for hazards / obstacles */
 const HAZARD_LOOK_DISTANCE = 25;
 const HAZARD_SIDE_DISTANCE = 3.2;
 const KART_LOOK_DISTANCE = 12;
 const KART_SIDE_DISTANCE = 1.7;
 const STUCK_TIME = 1.5;
 const REVERSE_TIME = 1.0;
-/** Abstand (m) zum Spieler, ab dem Rubber-Banding greift */
+/** Distance (m) to the player above which rubber-banding kicks in */
 const RUBBER_DEADZONE = 40;
 const RUBBER_RANGE = 140;
-/** Straßenrand-Sicherheitsabstand für die Ziellinie */
+/** Road-edge safety margin for the target line */
 const EDGE_MARGIN = 2.2;
-/** Integralanteil der Lenkung auf den seitlichen Fehler (gegen stationären Versatz) */
+/** Integral gain of steering on lateral error (against steady-state offset) */
 const STEER_INTEGRAL_GAIN = 0.03;
 const STEER_INTEGRAL_LIMIT = 0.2;
 
-// Wiederverwendete Vektoren
+// Reused vectors
 const _target = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _rel = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
-/** Vorzeichenbehafteter Winkel um Y von `from` nach `to` (positiv = Rechtsdrehung). */
+/** Signed angle around Y from `from` to `to` (positive = clockwise). */
 function signedAngleRight(from: THREE.Vector3, to: THREE.Vector3): number {
   return Math.atan2(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z);
 }
@@ -132,14 +132,14 @@ export class AIDriver {
   private readonly noise: SmoothNoise;
   private readonly input: KartInput = { ...EMPTY_INPUT };
 
-  // Persönlichkeit (seed-abhängig, konstant)
+  // Personality (seed-dependent, constant)
   private readonly lateralBias: number;
   private readonly noiseSpeed: number;
   private readonly aggression: number;
   private readonly startPressTime: number;
   private readonly itemHoldTime: number;
 
-  // Laufzeit-Zustand
+  // Runtime state
   private time = 0;
   private smoothedLateral = 0;
   private prevSteer = 0;
@@ -150,7 +150,7 @@ export class AIDriver {
   private driftCooldown = 0;
   private stuckTimer = 0;
   private reverseTimer = 0;
-  /** Hindernisse in Streckenkoordinaten (nur straßennahe), einmal beim Bau berechnet */
+  /** Obstacles in track coordinates (road-adjacent only), computed once at build time */
   private readonly obstacleInfo: Array<{ t: number; lateral: number; radius: number }> = [];
   private reactionTimer = 0;
   private lastItem: string | null = null;
@@ -171,7 +171,7 @@ export class AIDriver {
     this.aggression = 0.4 + this.random() * 0.6;
     this.itemHoldTime = 4 + this.random() * 6;
 
-    // Startboost: hart trifft das Fenster fast immer, leicht drückt oft zu früh
+    // Start boost: hard almost always hits the window, easy often presses too early
     const window = RACE.START_BOOST_WINDOW;
     switch (difficulty) {
       case 'hard':
@@ -183,8 +183,8 @@ export class AIDriver {
       default:
         this.startPressTime = lerp(window * 0.1, window * 2.4, this.random());
     }
-  
-    // Straßennahe Hindernisse in Streckenkoordinaten cachen (robustes Ausweichen auch in Kurven)
+
+    // Cache road-adjacent obstacles in track coordinates (robust avoidance even in corners)
     for (const ob of track.obstacles) {
       const q = track.closestPoint(ob.position);
       const r = ob.kind === 'sphere' ? (ob.radius ?? 1) : ob.halfSize ? Math.hypot(ob.halfSize.x, ob.halfSize.z) : 1;
@@ -194,10 +194,10 @@ export class AIDriver {
 }
 
   // -------------------------------------------------------------------------
-  // Öffentliche API
+  // Public API
   // -------------------------------------------------------------------------
 
-  /** Zurücksetzen für einen Rennneustart (Persönlichkeit bleibt). */
+  /** Reset for a race restart (personality is retained). */
   reset(): void {
     this.time = 0;
     this.smoothedLateral = 0;
@@ -217,16 +217,16 @@ export class AIDriver {
   }
 
   /**
-   * Eingabe während des Countdowns: Gas ab einem persönlichen Zeitpunkt
-   * vor dem Start (Startboost-Fenster).
-   * @param secondsToGo Sekunden bis "GO"
+   * Input during the countdown: throttle from a personal point in time
+   * before the start (start boost window).
+   * @param secondsToGo Seconds until "GO"
    */
-  /** Zuletzt berechneter Input (nur lesen) – für den Orchestrator (Item-Einsatz). */
+  /** Last computed input (read-only) – for the orchestrator (item usage). */
   get lastInput(): Readonly<KartInput> {
     return this.input;
   }
 
-  /** Sekunden vor "GO", ab denen dieser Fahrer Gas gibt (Startboost-Fenster). */
+  /** Seconds before "GO" at which this driver starts throttling (start boost window). */
   get startGasAt(): number {
     return this.startPressTime;
   }
@@ -237,7 +237,7 @@ export class AIDriver {
     return this.input;
   }
 
-  /** Berechnet den Input für diesen Frame und übergibt ihn dem Kart. */
+  /** Computes the input for this frame and passes it to the kart. */
   update(dt: number, karts: IKart[], itemSystem: ItemSystem): void {
     this.time += dt;
     const s = this.kart.state;
@@ -259,7 +259,7 @@ export class AIDriver {
     this.driftCooldown = Math.max(0, this.driftCooldown - dt);
     this.itemCooldown = Math.max(0, this.itemCooldown - dt);
 
-    // --- Streckengeometrie um das Kart -----------------------------------
+    // --- Track geometry around the kart -----------------------------------
     const len = Math.max(1, this.track.length);
     const here = this.track.sample(s.trackT);
     const speed = Math.max(s.speed, 4);
@@ -268,14 +268,14 @@ export class AIDriver {
     let lookDist = THREE.MathUtils.clamp(speed * lookTime, 7, 42);
     if (s.wrongWay) lookDist = 30;
 
-    // Krümmung vor dem Kart (rad/m, positiv = Rechtskurve) aus zwei nahen Samples
+    // Curvature ahead of the kart (rad/m, positive = right turn) from two nearby samples
     const near = this.track.sample(wrap01(s.trackT + 5 / len));
     const mid = this.track.sample(wrap01(s.trackT + 14 / len));
     const curvHere = signedAngleRight(here.tangent, near.tangent) / 5;
     const curvNear = signedAngleRight(near.tangent, mid.tangent) / 9;
 
-    // Lookahead in engen Kurven verkürzen, damit die Sehne auf der Straße bleibt:
-    // Sehnenhöhe s = L² / (8R)  →  L = sqrt(8 · R · s)
+    // Shorten lookahead in tight corners so the chord stays on the road:
+    // sagitta s = L² / (8R)  →  L = sqrt(8 · R · s)
     const curvForLook = Math.max(Math.abs(curvHere), Math.abs(curvNear));
     if (curvForLook > 1e-4) {
       const maxChord = Math.sqrt((8 * LOOKAHEAD_SAGITTA * here.halfWidth) / curvForLook);
@@ -288,41 +288,41 @@ export class AIDriver {
     const curvAhead = signedAngleRight(ahead.tangent, ahead2.tangent) / 8;
     const curvFar = signedAngleRight(ahead.tangent, far.tangent) / 22;
 
-    // Aktueller seitlicher Versatz relativ zur Mittellinie
+    // Current lateral offset relative to the centerline
     _rel.subVectors(s.position, here.position);
     const lateralNow = _rel.dot(here.right);
 
-    // --- Ziel-Lateral: persönliche Linie + Apex + Ausweichen --------------
+    // --- Target lateral: personal line + apex + avoidance --------------
     const halfWidth = ahead.halfWidth;
     let desiredLateral = (this.lateralBias + this.noise.sample(this.time * this.noiseSpeed) * this.profile.lineNoise) * halfWidth * 0.5;
 
-    // Kurven innen anschneiden: Innenseite = Richtung der Drehung
+    // Cut corners on the inside: inside = direction of the turn
     const apexAmount = THREE.MathUtils.clamp(Math.abs(curvAhead) / 0.05, 0, 1);
     desiredLateral += Math.sign(curvAhead) * apexAmount * halfWidth * 0.45;
 
-    // Off-Road: zur Mitte
+    // Off-road: steer toward the center
     if (s.surface === 'offroad') desiredLateral *= 0.3;
     desiredLateral = THREE.MathUtils.clamp(desiredLateral, -(halfWidth - EDGE_MARGIN), halfWidth - EDGE_MARGIN);
 
-    // Ausweichen vor Gefahren, Hindernissen und Karts (verschiebt die Linie bei Bedarf)
+    // Avoid hazards, obstacles and karts (shifts the line as needed)
     desiredLateral = this.avoidance(karts, itemSystem, lateralNow, desiredLateral, halfWidth);
-    // Dämpfung gegen Zittern
+    // Damping against jitter
     this.smoothedLateral += (desiredLateral - this.smoothedLateral) * Math.min(1, dt * 3);
 
-    // --- Lenkung -----------------------------------------------------------
+    // --- Steering -----------------------------------------------------------
     _target.copy(ahead.position).addScaledVector(ahead.right, this.smoothedLateral);
     _dir.subVectors(_target, s.position).setY(0);
     if (_dir.lengthSq() < 1e-6) _dir.copy(s.forward);
     _dir.normalize();
     const angle = signedAngleRight(s.forward, _dir);
     const targetDist = Math.max(3, Math.hypot(_target.x - s.position.x, _target.z - s.position.z));
-    // Pure Pursuit: benötigte Bahnkrümmung κ = 2·sin(α)/L, Gierrate = v·κ,
-    // volle Lenkung ≈ STEER_RATE (bzw. DRIFT_STEER_RATE) rad/s.
+    // Pure pursuit: required path curvature κ = 2·sin(α)/L, yaw rate = v·κ,
+    // full steering ≈ STEER_RATE (or DRIFT_STEER_RATE) rad/s.
     const steerRate = s.isDrifting ? PHYSICS.DRIFT_STEER_RATE : PHYSICS.STEER_RATE;
     const pursuit = (2 * Math.max(Math.abs(s.speed), 8) * Math.sin(angle)) / (targetDist * steerRate);
-    // Bei niedriger Geschwindigkeit zusätzlich proportional auf den Winkel (Anfahren, Wenden)
+    // At low speed, additionally apply proportional steering on the angle (starting off, turning around)
     const lowSpeed = 1 - THREE.MathUtils.clamp(Math.abs(s.speed) / 10, 0, 1);
-    // Integralanteil auf den seitlichen Fehler (gegen stationären Versatz, mit Anti-Windup)
+    // Integral term on lateral error (against steady-state offset, with anti-windup)
     const lateralError = this.smoothedLateral - lateralNow;
     this.steerIntegral = s.isDrifting
       ? 0
@@ -333,7 +333,7 @@ export class AIDriver {
       1,
     );
 
-    // --- Gas & Kurvenbremsen ----------------------------------------------
+    // --- Throttle & corner braking ----------------------------------------------
     let throttle = this.profile.throttleMax * this.rubberBanding();
     const cornerCurv = Math.max(Math.abs(curvNear), Math.abs(curvFar) * 0.7);
     if (cornerCurv > 1e-4) {
@@ -348,11 +348,11 @@ export class AIDriver {
     // --- Drift -------------------------------------------------------------
     steer = this.updateDrift(dt, s.speed, s.isDrifting, curvNear, curvAhead, steer, angle, lateralNow);
 
-    // --- Stuck-Erkennung ---------------------------------------------------
+    // --- Stuck detection ---------------------------------------------------
     if (this.reverseTimer > 0) {
       this.reverseTimer -= dt;
       throttle = -1;
-      // Rückwärts Richtung Straßenmitte lenken (beim Rückwärtsfahren ist die Lenkung gespiegelt)
+      // Steer backward toward the road center (steering is mirrored while reversing)
       steer = Math.abs(lateralNow) > halfWidth * 0.5 ? Math.sign(lateralNow) : -Math.sign(angle || 1);
       this.driftHold = false;
       this.steerIntegral = 0;
@@ -365,7 +365,7 @@ export class AIDriver {
       }
     }
 
-    // Lenkdämpfung
+    // Steering damping
     this.prevSteer += (steer - this.prevSteer) * Math.min(1, dt * 14);
     if (Math.abs(this.prevSteer) < 0.02) this.prevSteer = 0;
 
@@ -380,7 +380,7 @@ export class AIDriver {
   }
 
   // -------------------------------------------------------------------------
-  // Teilsysteme
+  // Subsystems
   // -------------------------------------------------------------------------
 
   private clearInput(): void {
@@ -393,9 +393,9 @@ export class AIDriver {
   }
 
   /**
-   * Drift-Logik. Liefert die ggf. angepasste Lenkung.
-   * Einleiten in längeren Kurven, halten bis die Kurve endet, dann loslassen
-   * (Mini-Turbo). Drift-Richtung = Kurvenrichtung.
+   * Drift logic. Returns the possibly adjusted steering.
+   * Initiate in longer corners, hold until the corner ends, then release
+   * (mini-turbo). Drift direction = corner direction.
    */
   private updateDrift(
     dt: number,
@@ -414,14 +414,14 @@ export class AIDriver {
       const timeUp = this.driftTimer > DRIFT_MAX_TIME;
       const wrongWay = Math.sign(curvNear) === -this.driftDir && Math.abs(curvNear) > DRIFT_CURVATURE * 0.6;
       const notStarted = this.driftTimer > 0.5 && !isDrifting;
-      // Kart dreht stärker ein, als die Linie verlangt → Drift lösen (Mini-Turbo), Linie zurückgewinnen
+      // Kart is turning in more sharply than the line requires → release drift (mini-turbo), regain the line
       const overRotated = this.driftTimer > 0.15 && angle * this.driftDir < -DRIFT_OVERROTATE_ANGLE;
       if (curveEnded || tooSlow || timeUp || wrongWay || notStarted || overRotated) {
         this.driftHold = false;
         this.driftCooldown = overRotated ? DRIFT_ABORT_COOLDOWN : DRIFT_COOLDOWN;
         return steer;
       }
-      // Lenkung in Drift-Richtung halten, aber Feinkorrektur (weiter/enger) zulassen
+      // Hold steering in the drift direction, but allow fine correction (wider/tighter)
       const minHold = 0.15;
       if (this.driftDir > 0) return Math.max(steer, minHold);
       return Math.min(steer, -minHold);
@@ -429,24 +429,24 @@ export class AIDriver {
 
     if (this.driftCooldown > 0 || isDrifting) return steer;
     const sustained = Math.abs(curvNear) > DRIFT_CURVATURE && Math.sign(curvNear) === Math.sign(curvAhead);
-    // Nur einleiten, wenn zur Kurveninnenseite noch Platz ist (Drift zieht nach innen)
+    // Only initiate if there is still room toward the inside of the corner (drift pulls inward)
     const roomInside = lateralNow * Math.sign(curvNear) < 1.0;
     if (sustained && roomInside && speed > PHYSICS.DRIFT_MIN_SPEED + 3 && this.random() < this.profile.driftProbability) {
       this.driftHold = true;
       this.driftDir = Math.sign(curvNear);
       this.driftTimer = 0;
-      // Beim Hop klar in die Kurvenrichtung lenken, damit die Physik die Richtung übernimmt
+      // Steer clearly into the corner direction on the hop, so the physics picks up the direction
       return this.driftDir * Math.max(Math.abs(steer), 0.6);
     }
     return steer;
   }
 
   /**
-   * Ausweichen: Gefahren, Hindernisse und Karts voraus werden in
-   * Streckenkoordinaten (seitlicher Versatz) betrachtet. Liegt die gewünschte
-   * Linie im Sperrbereich eines Objekts, wird sie auf die freie Seite verschoben.
-   * Arbeitet absolut (nicht relativ zur Kart-Position) und ist damit stabil.
-   * @returns korrigierte Ziel-Lateral
+   * Avoidance: hazards, obstacles and karts ahead are considered in
+   * track coordinates (lateral offset). If the desired line falls within
+   * an object's blocked zone, it is shifted to the free side.
+   * Works in absolute terms (not relative to kart position) and is therefore stable.
+   * @returns corrected target lateral
    */
   private avoidance(karts: IKart[], itemSystem: ItemSystem, lateralNow: number, desired: number, halfWidth: number): number {
     const s = this.kart.state;
@@ -459,13 +459,13 @@ export class AIDriver {
       const aheadDist = _rel.dot(s.forward);
       if (aheadDist < -0.5 || aheadDist > lookDist) return;
       const objLateral = lateralNow + _rel.dot(_right);
-      // Sperrbereich wächst mit der Nähe
+      // Blocked zone grows with proximity
       const proximity = THREE.MathUtils.clamp(1.2 - aheadDist / lookDist, 0.4, 1);
       const reach = (sideDist + radius) * proximity;
       if (Math.abs(result - objLateral) >= reach) return;
       const left = objLateral - reach;
       const rightSide = objLateral + reach;
-      // Auf der Seite ausweichen, auf der das Kart bereits ist – sonst Richtung Straßenmitte
+      // Avoid on the side the kart is already on – otherwise toward the road center
       const preferRight = lateralNow > objLateral || (lateralNow === objLateral && objLateral < 0);
       const primary = preferRight ? rightSide : left;
       const secondary = preferRight ? left : rightSide;
@@ -474,11 +474,11 @@ export class AIDriver {
 
     for (const h of itemSystem.getHazards()) {
       if (h.ownerId === this.kart.id && !h.stationary) continue;
-      // Panzer, die von uns wegfliegen, sind keine Gefahr
+      // Shells flying away from us are not a hazard
       if (!h.stationary && h.velocity.dot(s.forward) > 5) continue;
       consider(h.position, h.radius, HAZARD_LOOK_DISTANCE, HAZARD_SIDE_DISTANCE);
     }
-    // Statische Hindernisse in Streckenkoordinaten (funktioniert auch in engen Kurven)
+    // Static obstacles in track coordinates (also works in tight corners)
     const trackLen = Math.max(1, this.track.length);
     for (const ob of this.obstacleInfo) {
       let d = ob.t - s.trackT;
@@ -499,7 +499,7 @@ export class AIDriver {
     if (s.invincibleTimer <= 0) {
       for (const other of karts) {
         if (other === this.kart) continue;
-        // Nur langsamere/gleich schnelle Karts direkt voraus (Überholen)
+        // Only slower/equally fast karts directly ahead (overtaking)
         if (other.state.speed > s.speed + 4) continue;
         consider(other.state.position, PHYSICS.KART_RADIUS, KART_LOOK_DISTANCE, KART_SIDE_DISTANCE);
       }
@@ -508,8 +508,8 @@ export class AIDriver {
   }
 
   /**
-   * Rubber-Banding rein über Gas: weit vor dem Spieler → vorsichtiger,
-   * weit hinter dem Spieler → volle Aggressivität.
+   * Rubber-banding purely through throttle: far ahead of the player → more cautious,
+   * far behind the player → full aggression.
    */
   private rubberBanding(): number {
     const player = this.player;
@@ -518,7 +518,7 @@ export class AIDriver {
     const gap = (this.kart.state.totalProgress - player.state.totalProgress) * len;
     if (gap > RUBBER_DEADZONE) {
       const t = THREE.MathUtils.clamp((gap - RUBBER_DEADZONE) / RUBBER_RANGE, 0, 1);
-      // 0.85..0.95 je nach Schwierigkeit, gewichtet mit Abstand
+      // 0.85..0.95 depending on difficulty, weighted by distance
       const floor = 1 - this.profile.rubberStrength;
       return lerp(1, floor, t);
     }
@@ -526,7 +526,7 @@ export class AIDriver {
     return lerp(1, 1 - this.profile.rubberStrength * 0.3, 1 - this.aggression);
   }
 
-  /** Item-Einsatz mit Reaktionsverzögerung und situativer Logik. */
+  /** Item usage with reaction delay and situational logic. */
   private updateItems(dt: number, karts: IKart[], curvAhead: number): void {
     const s = this.kart.state;
     const item = s.item;
@@ -610,7 +610,7 @@ export class AIDriver {
     }
   }
 
-  /** Nächstes Kart vor (ahead=true) bzw. hinter dem eigenen nach Streckenfortschritt. */
+  /** Nearest kart ahead (ahead=true) or behind our own, by track progress. */
   private nearestKart(karts: IKart[], ahead: boolean): IKart | null {
     const own = this.kart.state.totalProgress;
     let best: IKart | null = null;
@@ -630,7 +630,7 @@ export class AIDriver {
     return Math.abs(other.state.totalProgress - this.kart.state.totalProgress) * Math.max(1, this.track.length);
   }
 
-  /** Liegt das andere Kart ungefähr in unserer Fahrtrichtung (seitlicher Abstand < tolerance)? */
+  /** Is the other kart roughly in our direction of travel (lateral distance < tolerance)? */
   private isInLine(other: IKart, tolerance: number): boolean {
     const s = this.kart.state;
     _right.crossVectors(s.forward, _up).normalize();

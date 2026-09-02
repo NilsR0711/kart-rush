@@ -1,85 +1,85 @@
 /**
- * Physik-Hilfsfunktionen und abgeleitete Fahrwerte für Karts.
- * Enthält keine Zustandslogik – nur reine Funktionen und Tuning-Werte,
- * die über die zentralen PHYSICS-Konstanten hinausgehen.
+ * Physics helper functions and derived driving values for karts.
+ * Contains no state logic – only pure functions and tuning values
+ * that go beyond the central PHYSICS constants.
  */
 import { PHYSICS } from '../core/constants';
 import type { CharacterStats } from '../core/types';
 
-/** Feintuning, das nicht in core/constants.ts steht (nur Kart-intern). */
+/** Fine tuning not covered in core/constants.ts (kart-internal only). */
 export const KART_TUNING = {
-  /** Physik-Substep (s) – kleine Schritte halten Wand-/Kart-Kollisionen stabil */
+  /** Physics substep (s) – small steps keep wall/kart collisions stable */
   SUB_DT: 1 / 120,
-  /** Maximales Frame-dt (s), größere Werte werden geclampt (Tab-Wechsel, Ruckler) */
+  /** Maximum frame dt (s), larger values are clamped (tab switch, stutter) */
   MAX_DT: 1 / 30,
-  /** Zusätzlicher Puffer hinter der Straßenkante bis zur unsichtbaren Bande (m) */
+  /** Additional buffer behind the road edge up to the invisible wall (m) */
   WALL_MARGIN: 3.0,
-  /** Wie stark die Bande das Kart zusätzlich von sich weg dreht (rad pro voller Frontalkollision) */
+  /** How strongly the wall additionally turns the kart away from itself (rad per full head-on collision) */
   WALL_YAW_KICK: 0.25,
-  /** Mindest-Aufprall (m/s) für ein kart:collide-Event an der Bande */
+  /** Minimum impact (m/s) for a kart:collide event against the wall */
   WALL_EVENT_MIN_IMPACT: 1.5,
-  /** Mindestabstand zwischen zwei Wand-Events (s) */
+  /** Minimum gap between two wall events (s) */
   WALL_EVENT_COOLDOWN: 0.15,
-  /** Luftwiderstand: zusätzliche Verzögerung proportional zur Geschwindigkeit (1/s) */
+  /** Drag: additional deceleration proportional to speed (1/s) */
   DRAG: 0.12,
-  /** Grip: Rate, mit der die Geschwindigkeit zur Fahrtrichtung gedreht wird (1/s) */
+  /** Grip: rate at which velocity is rotated toward heading (1/s) */
   GRIP_ROAD: 9.0,
   GRIP_DRIFT: 3.4,
   GRIP_OFFROAD: 6.0,
   GRIP_AIR: 0.8,
   GRIP_STUN: 2.5,
-  /** Lenkfaktor in der Luft */
+  /** Steering factor while airborne */
   AIR_STEER_FACTOR: 0.35,
-  /** Bereich der Drift-Enge: 0.55 ± 0.45 je nach Lenkrichtung im Drift */
+  /** Drift tightness range: 0.55 ± 0.45 depending on steering direction during drift */
   DRIFT_BASE: 0.55,
   DRIFT_RANGE: 0.45,
-  /** Restitution bei Kart-Kart-Stößen */
+  /** Restitution on kart-kart collisions */
   KART_RESTITUTION: 0.45,
-  /** Mindest-Trennungsgeschwindigkeit nach Kart-Stoß (m/s) */
+  /** Minimum separation speed after a kart collision (m/s) */
   KART_MIN_SEPARATION: 1.6,
-  /** Restitution an Hindernissen */
+  /** Restitution on obstacles */
   OBSTACLE_BOUNCE: 0.4,
-  /** Dauer der Kontrollsperre nach Respawn (s) */
+  /** Duration of control lockout after respawn (s) */
   RESPAWN_LOCK: 1.0,
-  /** Unverwundbarkeit nach Respawn (s) */
+  /** Invincibility after respawn (s) */
   RESPAWN_PROTECT: 2.0,
-  /** Mindest-Aufprall (m/s) für kart:land */
+  /** Minimum impact (m/s) for kart:land */
   LAND_EVENT_MIN_IMPACT: 3.0,
-  /** Sekunden falsche Richtung bis wrongWay */
+  /** Seconds facing the wrong way until wrongWay */
   WRONG_WAY_DELAY: 1.0,
-  /** Radradius für wheelSpin (m) */
+  /** Wheel radius for wheelSpin (m) */
   WHEEL_RADIUS: 0.34,
-  /** Visuelle Neigung */
+  /** Visual lean */
   LEAN_STEER: 0.10,
   LEAN_DRIFT: 0.24,
   LEAN_BUMP: 0.18,
-  /** Wie viel Fortschritt (t) mindestens vergangen sein muss, damit safeT aktualisiert wird */
+  /** Minimum progress (t) that must have passed before safeT is updated */
   SAFE_T_INTERVAL: 0.004,
 } as const;
 
-/** Aus Charakter-Stats abgeleitete, physikalische Kennwerte. */
+/** Physical values derived from character stats. */
 export interface DerivedStats {
-  /** Höchstgeschwindigkeit auf Straße ohne Boost (m/s) */
+  /** Top speed on road without boost (m/s) */
   maxSpeed: number;
-  /** Beschleunigung (m/s²) */
+  /** Acceleration (m/s²) */
   accel: number;
-  /** Lenkrate bei voller Geschwindigkeit (rad/s) */
+  /** Steering rate at full speed (rad/s) */
   steerRate: number;
-  /** Lenkrate im Drift (rad/s) */
+  /** Steering rate while drifting (rad/s) */
   driftSteerRate: number;
-  /** Grip-Rate auf Straße (1/s) */
+  /** Grip rate on road (1/s) */
   grip: number;
-  /** Grip-Rate im Drift (1/s) */
+  /** Grip rate while drifting (1/s) */
   driftGrip: number;
-  /** Masse für Stoßberechnung */
+  /** Mass used for collision calculation */
   mass: number;
-  /** Off-Road-Faktor (schwere Karts sind toleranter) */
+  /** Off-road factor (heavier karts are more tolerant) */
   offroadFactor: number;
-  /** Ladegeschwindigkeit des Mini-Turbos (1 = Standard) */
+  /** Mini-turbo charge rate (1 = standard) */
   driftChargeRate: number;
 }
 
-/** Leitet aus den 0..1-Stats die konkreten Physikwerte ab. */
+/** Derives the concrete physics values from the 0..1 stats. */
 export function deriveStats(stats: CharacterStats): DerivedStats {
   const s = clamp01(stats.speed);
   const a = clamp01(stats.accel);
@@ -106,7 +106,7 @@ export function clamp01(v: number): number {
   return clamp(v, 0, 1);
 }
 
-/** Framerate-unabhängige exponentielle Annäherung (lambda = Rate pro Sekunde). */
+/** Framerate-independent exponential approach (lambda = rate per second). */
 export function damp(current: number, target: number, lambda: number, dt: number): number {
   return current + (target - current) * (1 - Math.exp(-lambda * dt));
 }
@@ -130,7 +130,7 @@ export function easeOutQuad(t: number): number {
   return 1 - u * u;
 }
 
-/** Winkel in den Bereich [-π, π] wickeln. */
+/** Wraps an angle into the range [-π, π]. */
 export function wrapAngle(a: number): number {
   a = a % (Math.PI * 2);
   if (a > Math.PI) a -= Math.PI * 2;
@@ -138,17 +138,17 @@ export function wrapAngle(a: number): number {
   return a;
 }
 
-/** Bruchteil in [0,1) – auch für negative Werte. */
+/** Fractional part in [0,1) – also for negative values. */
 export function fract01(v: number): number {
   return v - Math.floor(v);
 }
 
-/** Vorzeichen mit 0 → 0 */
+/** Sign with 0 → 0 */
 export function sign(v: number): number {
   return v > 0 ? 1 : v < 0 ? -1 : 0;
 }
 
-/** Schutz vor NaN/Infinity: gibt fallback zurück, wenn v nicht endlich ist. */
+/** Protection against NaN/Infinity: returns fallback if v is not finite. */
 export function finite(v: number, fallback: number): number {
   return Number.isFinite(v) ? v : fallback;
 }

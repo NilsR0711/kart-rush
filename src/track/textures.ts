@@ -1,7 +1,7 @@
 /**
- * Prozedurale Canvas-Texturen (Asphalt, Randsteine, Schachbrett, Banner,
- * Fenster, Neon-Schriftzüge). Es werden keine externen Assets geladen.
- * Alle Funktionen benötigen eine DOM-Umgebung (document.createElement('canvas')).
+ * Procedural canvas textures (asphalt, curbs, checkerboard, banners,
+ * windows, neon signs). No external assets are loaded.
+ * All functions require a DOM environment (document.createElement('canvas')).
  */
 import * as THREE from 'three';
 import type { TrackTheme } from '../core/types';
@@ -17,7 +17,7 @@ function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: Can
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('[track] 2D-Canvas-Kontext nicht verfügbar');
+  if (!ctx) throw new Error('[track] 2D canvas context not available');
   return { canvas, ctx };
 }
 
@@ -34,8 +34,8 @@ function finish(canvas: HTMLCanvasElement, anisotropy: number, wrapS: THREE.Wrap
 }
 
 /**
- * Asphalt-Kachel: U (0..1) = quer über die Straße, V = entlang (wiederholt).
- * Enthält Seitenlinien und einen unterbrochenen Mittelstreifen.
+ * Asphalt tile: U (0..1) = across the road, V = along it (repeats).
+ * Contains edge lines and a dashed center stripe.
  */
 export function createAsphaltTexture(theme: TrackTheme, anisotropy: number): THREE.CanvasTexture {
   const pal = paletteFor(theme);
@@ -46,7 +46,7 @@ export function createAsphaltTexture(theme: TrackTheme, anisotropy: number): THR
   ctx.fillStyle = hex(pal.asphalt);
   ctx.fillRect(0, 0, size, size);
 
-  // Körnung
+  // Grain
   const img = ctx.getImageData(0, 0, size, size);
   const d = img.data;
   const light = new THREE.Color(pal.asphaltLight);
@@ -65,7 +65,7 @@ export function createAsphaltTexture(theme: TrackTheme, anisotropy: number): THR
   }
   ctx.putImageData(img, 0, 0);
 
-  // Gröbere Flecken (Reparaturen, Reifenspuren)
+  // Coarser patches (repairs, tire marks)
   for (let i = 0; i < 40; i++) {
     ctx.fillStyle = `rgba(0,0,0,${0.04 + rng() * 0.06})`;
     const x = rng() * size;
@@ -74,17 +74,17 @@ export function createAsphaltTexture(theme: TrackTheme, anisotropy: number): THR
     const h = 20 + rng() * 120;
     ctx.fillRect(x, y, w, h);
   }
-  // Reifenspuren (dunkle Bänder bei ~30 % und 70 %)
+  // Tire marks (dark bands at ~30% and 70%)
   ctx.fillStyle = 'rgba(0,0,0,0.10)';
   ctx.fillRect(size * 0.26, 0, size * 0.08, size);
   ctx.fillRect(size * 0.66, 0, size * 0.08, size);
 
-  // Seitenlinien
+  // Edge lines
   ctx.fillStyle = hex(pal.edgeLine);
   ctx.globalAlpha = 0.9;
   ctx.fillRect(size * 0.03, 0, size * 0.018, size);
   ctx.fillRect(size * 0.952, 0, size * 0.018, size);
-  // Mittelstreifen unterbrochen
+  // Dashed center stripe
   ctx.fillStyle = hex(pal.laneLine);
   for (let y = 0; y < size; y += size / 2) {
     ctx.fillRect(size * 0.493, y + size * 0.05, size * 0.014, size * 0.28);
@@ -95,7 +95,7 @@ export function createAsphaltTexture(theme: TrackTheme, anisotropy: number): THR
   return tex;
 }
 
-/** Rot-weißer Randstein (U entlang der Strecke, wiederholt). */
+/** Red-and-white curb (U along the track, repeats). */
 export function createCurbTexture(theme: TrackTheme, anisotropy: number): THREE.CanvasTexture {
   const pal = paletteFor(theme);
   const { canvas, ctx } = makeCanvas(256, 64);
@@ -103,13 +103,13 @@ export function createCurbTexture(theme: TrackTheme, anisotropy: number): THREE.
   ctx.fillRect(0, 0, 128, 64);
   ctx.fillStyle = hex(pal.curbB);
   ctx.fillRect(128, 0, 128, 64);
-  // leichte Kante
+  // Slight edge
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
   ctx.fillRect(0, 56, 256, 8);
   return finish(canvas, anisotropy, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping);
 }
 
-/** Schachbrett für die Start-/Ziellinie. */
+/** Checkerboard for the start/finish line. */
 export function createCheckerTexture(anisotropy: number, cols = 16, rows = 4): THREE.CanvasTexture {
   const cell = 32;
   const { canvas, ctx } = makeCanvas(cols * cell, rows * cell);
@@ -122,7 +122,7 @@ export function createCheckerTexture(anisotropy: number, cols = 16, rows = 4): T
   return finish(canvas, anisotropy, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping);
 }
 
-/** Reifenstapel-/Bandenmuster: dunkle Segmente mit hellen Akzenten. */
+/** Tire-stack/barrier pattern: dark segments with bright accents. */
 export function createBarrierTexture(theme: TrackTheme, anisotropy: number): THREE.CanvasTexture {
   const pal = paletteFor(theme);
   const { canvas, ctx } = makeCanvas(256, 64);
@@ -136,7 +136,7 @@ export function createBarrierTexture(theme: TrackTheme, anisotropy: number): THR
   return finish(canvas, anisotropy, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping);
 }
 
-/** Großes Banner (Torbogen) mit Titel und Untertitel. */
+/** Large banner (arch gate) with title and subtitle. */
 export function createBannerTexture(title: string, subtitle: string, colorA: number, colorB: number, anisotropy: number): THREE.CanvasTexture {
   const w = 1024;
   const h = 256;
@@ -146,7 +146,7 @@ export function createBannerTexture(title: string, subtitle: string, colorA: num
   grad.addColorStop(1, hex(colorB));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
-  // Schachbrett-Kanten
+  // Checkerboard edges
   for (let x = 0; x < w; x += 32) {
     ctx.fillStyle = (x / 32) % 2 === 0 ? '#ffffff' : '#111111';
     ctx.fillRect(x, 0, 32, 20);
@@ -165,7 +165,7 @@ export function createBannerTexture(title: string, subtitle: string, colorA: num
   return finish(canvas, anisotropy, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping);
 }
 
-/** Werbebanner mit Text auf farbigem Grund. */
+/** Ad banner with text on a colored background. */
 export function createAdTexture(text: string, bg: number, fg: number, anisotropy: number): THREE.CanvasTexture {
   const w = 512;
   const h = 128;
@@ -184,7 +184,7 @@ export function createAdTexture(text: string, bg: number, fg: number, anisotropy
 }
 
 /**
- * Fenster-Textur für Hochhäuser: Grundfarbe + Emissive-Map (zufällig erleuchtete Fenster).
+ * Window texture for skyscrapers: base color + emissive map (randomly lit windows).
  */
 export function createWindowTextures(seed: number, anisotropy: number): { map: THREE.CanvasTexture; emissive: THREE.CanvasTexture } {
   const w = 128;
@@ -222,7 +222,7 @@ export function createWindowTextures(seed: number, anisotropy: number): { map: T
   };
 }
 
-/** Leuchtender Neon-Schriftzug (transparenter Hintergrund). */
+/** Glowing neon sign (transparent background). */
 export function createNeonTextTexture(text: string, color: number, anisotropy: number): THREE.CanvasTexture {
   const w = 512;
   const h = 128;
@@ -242,7 +242,7 @@ export function createNeonTextTexture(text: string, color: number, anisotropy: n
   return finish(canvas, anisotropy, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping);
 }
 
-/** Sammelobjekt aller Texturen einer Strecke (für sauberes dispose). */
+/** Collection of all textures of a track (for clean dispose). */
 export interface TrackTextures {
   asphalt: THREE.CanvasTexture;
   curb: THREE.CanvasTexture;

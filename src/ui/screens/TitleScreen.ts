@@ -1,5 +1,5 @@
 /**
- * Titelbildschirm: animiertes Logo, „Drücke Enter“, Steuerungs-Übersicht.
+ * Title screen: animated logo, "Press Enter", controls overview.
  */
 import { el, svg } from '../dom';
 import { kartIcon } from '../icons';
@@ -14,7 +14,7 @@ interface KeyGroupDef {
 
 const CONTROL_GROUPS: KeyGroupDef[] = [
   { label: 'Steer / Gas', keys: ['▲', '◀', '▼', '▶'], arrows: true },
-  { label: 'oder', keys: ['W', 'A', 'S', 'D'], arrows: true },
+  { label: 'or', keys: ['W', 'A', 'S', 'D'], arrows: true },
   { label: 'Drift', keys: ['Shift'] },
   { label: 'Item', keys: ['E'] },
   { label: 'Look back', keys: ['R'] },
@@ -51,7 +51,7 @@ export class TitleScreen extends Screen<void> {
     });
     root.appendChild(press);
 
-    // Steuerungs-Übersicht
+    // Controls overview
     const controls = el('div', 'kr-title-controls');
     const panel = el('div', 'kr-panel');
     const keys = el('div', 'kr-keys');
@@ -60,7 +60,7 @@ export class TitleScreen extends Screen<void> {
     controls.appendChild(panel);
     root.appendChild(controls);
 
-    // Vorbeifahrendes Deko-Kart
+    // Passing decorative kart
     const hero = CHARACTERS[0];
     const kart = el('div', 'kr-title-kart');
     kart.appendChild(svg(kartIcon(hero.color, hero.accent, hero.skin)));

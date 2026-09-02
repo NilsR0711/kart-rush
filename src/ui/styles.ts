@@ -1,7 +1,7 @@
 /**
- * Alle UI-Styles als String – werden einmalig per <style> in den Kopf injiziert.
- * Größen basieren auf der Einheit `--u` (1/100 einer 16:9-angepassten Breite),
- * damit HUD und Menüs auf 1280×720, FullHD und Ultrawide gleich proportioniert sind.
+ * All UI styles as a string – injected once into the head via <style>.
+ * Sizes are based on the unit `--u` (1/100 of a 16:9-adjusted width),
+ * so HUD and menus stay equally proportioned on 1280x720, FullHD and ultrawide.
  */
 
 export const STYLE_ID = 'kart-rush-ui-styles';
@@ -44,7 +44,7 @@ export const UI_STYLES = `
 .kr-ui svg { display: block; }
 
 /* ------------------------------------------------------------------ */
-/* Screens & Übergänge                                                 */
+/* Screens & transitions                                               */
 /* ------------------------------------------------------------------ */
 .kr-screen {
   position: absolute;
@@ -61,7 +61,7 @@ export const UI_STYLES = `
 @keyframes kr-screen-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: scale(1); } }
 @keyframes kr-screen-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.97); } }
 
-/* Menü-Hintergrund: Verlauf + bewegte Diagonalstreifen + Bodenband */
+/* Menu background: gradient + moving diagonal stripes + ground band */
 .kr-bg {
   position: absolute;
   inset: 0;
@@ -93,7 +93,7 @@ export const UI_STYLES = `
 @keyframes kr-stripes { to { transform: translateX(calc(var(--u) * 17)); } }
 @keyframes kr-checker { to { background-position: 0 0, calc(var(--u) * 5) 0; } }
 
-/* schwebende Deko-Blasen im Hintergrund */
+/* floating decorative bubbles in the background */
 .kr-bg-bubble {
   position: absolute;
   border-radius: 50%;
@@ -103,7 +103,7 @@ export const UI_STYLES = `
 @keyframes kr-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--u) * -3)); } }
 
 /* ------------------------------------------------------------------ */
-/* Typografie                                                          */
+/* Typography                                                          */
 /* ------------------------------------------------------------------ */
 .kr-head {
   position: relative;
@@ -125,7 +125,7 @@ export const UI_STYLES = `
 
 .kr-text-outline { text-shadow: 0 0.06em 0 var(--kr-ink), 0 0.12em 0.3em rgba(0,0,0,0.4); }
 
-/* Panel im Glas-Look */
+/* Glass-look panel */
 .kr-panel {
   position: relative;
   background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.08));
@@ -185,7 +185,7 @@ export const UI_STYLES = `
 }
 @keyframes kr-nudge { from { transform: translate(0, -50%); } to { transform: translate(calc(var(--u) * 0.5), -50%); } }
 
-/* Tastenkacheln */
+/* Key tiles */
 .kr-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 1.6) calc(var(--u) * 2.4); }
 .kr-key-group { display: flex; align-items: center; gap: calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.5); font-weight: 600; color: var(--kr-white); text-shadow: 0 0.08em 0 var(--kr-ink); }
 .kr-key {
@@ -201,7 +201,7 @@ export const UI_STYLES = `
 .kr-key--arrows .kr-key:first-child { grid-column: 2; }
 
 /* ------------------------------------------------------------------ */
-/* Titelbildschirm                                                     */
+/* Title screen                                                        */
 /* ------------------------------------------------------------------ */
 .kr-title { gap: calc(var(--u) * 1.2); padding-bottom: calc(var(--u) * 16); }
 .kr-logo {
@@ -214,7 +214,7 @@ export const UI_STYLES = `
   filter: drop-shadow(0 calc(var(--u) * 0.5) 0 var(--kr-ink)) drop-shadow(0 calc(var(--u) * 1.2) calc(var(--u) * 1.2) rgba(0,0,0,0.45));
   animation: kr-logo-bounce 2.6s ease-in-out infinite;
 }
-/* Basis-Ebene: dicke dunkle Kontur; ::after legt die Verlaufsfüllung darüber */
+/* Base layer: thick dark outline; ::after lays the gradient fill on top */
 .kr-logo-word {
   position: relative;
   display: block;
@@ -258,12 +258,12 @@ export const UI_STYLES = `
 .kr-title-controls .kr-panel { padding: calc(var(--u) * 1.2) calc(var(--u) * 3); }
 .kr-version { position: absolute; right: calc(var(--u) * 1.5); bottom: calc(var(--u) * 5.6); font-size: calc(var(--u) * 1.2); font-weight: 600; opacity: 0.8; text-shadow: 0 0.1em 0 var(--kr-ink); }
 
-/* Deko-Kart, das über den Titel fährt */
+/* Decorative kart driving across the title */
 .kr-title-kart { position: absolute; bottom: calc(var(--u) * 4.6); width: calc(var(--u) * 9); animation: kr-drive 9s linear infinite; filter: drop-shadow(0 0.3em 0.3em rgba(0,0,0,0.4)); }
 @keyframes kr-drive { from { left: -15%; transform: translateY(0); } 50% { transform: translateY(calc(var(--u) * -0.4)); } to { left: 110%; transform: translateY(0); } }
 
 /* ------------------------------------------------------------------ */
-/* Auswahl-Bildschirme                                                 */
+/* Selection screens                                                   */
 /* ------------------------------------------------------------------ */
 .kr-select { justify-content: flex-start; padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 6.5); gap: calc(var(--u) * 1.4); }
 .kr-select-header { display: flex; align-items: baseline; gap: calc(var(--u) * 2); flex: none; }
@@ -338,7 +338,7 @@ export const UI_STYLES = `
 .kr-select-footer { display: flex; gap: calc(var(--u) * 2); flex: none; }
 
 /* ------------------------------------------------------------------ */
-/* Laden                                                               */
+/* Loading                                                             */
 /* ------------------------------------------------------------------ */
 .kr-loading { background: rgba(28,22,64,0.92); gap: calc(var(--u) * 2); }
 .kr-loading-wheel { width: calc(var(--u) * 10); animation: kr-spin 0.9s linear infinite; }
@@ -391,7 +391,7 @@ export const UI_STYLES = `
 .kr-pos--3 .kr-pos-num { color: var(--kr-bronze); }
 .kr-pos-num.kr-anim-pop { animation: kr-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
 
-/* Runde / Zeiten */
+/* Lap / times */
 .kr-laps { right: calc(var(--u) * 3); top: calc(var(--u) * 2.5); text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 0.6); }
 .kr-lap-label { font-family: var(--kr-font-head); font-size: calc(var(--u) * 4.2); letter-spacing: 0.05em; -webkit-text-stroke: calc(var(--u) * 0.15) var(--kr-ink); paint-order: stroke fill; text-shadow: 0 calc(var(--u) * 0.35) 0 var(--kr-ink), 0 calc(var(--u) * 0.6) calc(var(--u) * 1) rgba(0,0,0,0.4); }
 .kr-lap-label.kr-anim-pop { animation: kr-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
@@ -400,7 +400,7 @@ export const UI_STYLES = `
 .kr-times dd { margin: 0; text-align: right; text-shadow: 0 0.08em 0 var(--kr-ink); }
 .kr-times dd.kr-time--best { color: var(--kr-yellow); }
 
-/* Item-Slot */
+/* Item slot */
 .kr-item { left: calc(var(--u) * 3); top: calc(var(--u) * 2.5); }
 .kr-item-slot {
   position: relative;
@@ -433,7 +433,7 @@ export const UI_STYLES = `
 .kr-item-name { margin-top: calc(var(--u) * 0.6); text-align: center; font-size: calc(var(--u) * 1.4); font-weight: 700; text-shadow: 0 0.08em 0 var(--kr-ink); opacity: 0; transition: opacity 0.2s ease; }
 .kr-item-name.is-visible { opacity: 1; }
 
-/* Tacho */
+/* Speedometer */
 .kr-speedo { right: calc(var(--u) * 3); bottom: calc(var(--u) * 2.5); width: calc(var(--u) * 24); display: flex; flex-direction: column; align-items: center; }
 .kr-speedo svg { width: 100%; overflow: visible; }
 .kr-speedo-track { fill: none; stroke: rgba(28,22,64,0.75); stroke-width: 14; stroke-linecap: round; }
@@ -449,7 +449,7 @@ export const UI_STYLES = `
 .kr-speedo-unit { font-family: var(--kr-font-text); font-weight: 700; font-size: 13px; fill: #fff; text-anchor: middle; opacity: 0.85; }
 .kr-speedo.is-boost .kr-speedo-value { fill: var(--kr-yellow); }
 
-/* Drift-Anzeige */
+/* Drift indicator */
 .kr-drift { position: absolute; right: calc(var(--u) * 28); bottom: calc(var(--u) * 5); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.5); opacity: 0; transform: translateY(calc(var(--u) * 1)); transition: opacity 0.2s ease, transform 0.2s ease; }
 .kr-drift.is-visible { opacity: 1; transform: none; }
 .kr-drift-pips { display: flex; gap: calc(var(--u) * 0.5); }
@@ -471,7 +471,7 @@ export const UI_STYLES = `
 .kr-minimap { left: calc(var(--u) * 24); bottom: calc(var(--u) * 3); width: calc(var(--u) * 17); height: calc(var(--u) * 17); }
 .kr-minimap canvas { width: 100%; height: 100%; filter: drop-shadow(0 0.2em 0.4em rgba(0,0,0,0.45)); }
 
-/* Falsche Richtung */
+/* Wrong way */
 .kr-wrongway {
   position: absolute; left: 50%; top: 28%;
   transform: translate(-50%, -50%);
@@ -491,7 +491,7 @@ export const UI_STYLES = `
 @keyframes kr-wrongway-blink { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.06); filter: brightness(1.25); } }
 @keyframes kr-spin-back { to { transform: rotate(-360deg); } }
 
-/* Banner-Benachrichtigungen */
+/* Banner notifications */
 .kr-banner-layer { position: absolute; left: 0; right: 0; top: 18%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .kr-banner {
   font-family: var(--kr-font-head);
@@ -524,7 +524,7 @@ export const UI_STYLES = `
 .kr-pause-hint { font-size: calc(var(--u) * 1.4); font-weight: 600; opacity: 0.8; margin-top: calc(var(--u) * 0.8); }
 
 /* ------------------------------------------------------------------ */
-/* Ergebnisse                                                          */
+/* Results                                                             */
 /* ------------------------------------------------------------------ */
 .kr-results { justify-content: flex-start; gap: calc(var(--u) * 0.8); padding: calc(var(--u) * 1.2) calc(var(--u) * 3) calc(var(--u) * 6); }
 .kr-results .kr-result-heading { font-size: calc(var(--u) * 5); flex: none; }
@@ -558,7 +558,7 @@ export const UI_STYLES = `
 .kr-result-heading { animation: kr-heading-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
 @keyframes kr-heading-in { from { opacity: 0; transform: scale(3) rotate(-6deg); } to { opacity: 1; transform: rotate(-2deg); } }
 
-/* Konfetti */
+/* Confetti */
 .kr-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .kr-confetti span { position: absolute; top: -5%; width: calc(var(--u) * 1.2); height: calc(var(--u) * 0.7); border-radius: 2px; opacity: 0.95; animation: kr-confetti-fall linear infinite; }
 @keyframes kr-confetti-fall {
@@ -567,7 +567,7 @@ export const UI_STYLES = `
 }
 
 /* ------------------------------------------------------------------ */
-/* Responsiv                                                            */
+/* Responsive                                                           */
 /* ------------------------------------------------------------------ */
 @media (max-aspect-ratio: 4/3) {
   .kr-ui { --u: min(1.25vw, 1.7777vh); }
@@ -580,7 +580,7 @@ export const UI_STYLES = `
 }
 `;
 
-/** Injiziert die Styles einmalig in das Dokument. */
+/** Injects the styles into the document once. */
 export function injectStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement('style');

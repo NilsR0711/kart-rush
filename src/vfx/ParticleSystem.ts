@@ -1,14 +1,14 @@
 /**
- * ParticleSystem – GPU-freundliches Partikelsystem.
+ * ParticleSystem – GPU-friendly particle system.
  *
- * Zwei Pools (additiv + normal), je EIN `THREE.Points` mit Custom-Shader.
- * Alle Partikeldaten liegen in typisierten Arrays; lebende Partikel sind
- * kompakt am Array-Anfang (Swap-Remove), `drawRange` = Anzahl lebender
- * Partikel. Es gibt keine Allokationen pro Frame oder pro emit().
+ * Two pools (additive + normal), each ONE `THREE.Points` with a custom shader.
+ * All particle data lives in typed arrays; live particles are kept
+ * compact at the start of the array (swap-remove), `drawRange` = number of
+ * live particles. There are no allocations per frame or per emit().
  *
- * Texturen (Atlas 4×2, Canvas): soft, spark, smoke, star, square, ring,
- * shard, twinkle. Funken/Streaks können via `stretch` im Vertex-Shader
- * entlang ihrer projizierten Geschwindigkeit ausgerichtet werden.
+ * Textures (4×2 atlas, canvas): soft, spark, smoke, star, square, ring,
+ * shard, twinkle. Sparks/streaks can be oriented along their projected
+ * velocity in the vertex shader via `stretch`.
  */
 import * as THREE from 'three';
 import type { IKart } from '../core/types';
@@ -31,47 +31,47 @@ const TEXTURE_INDEX: Record<ParticleTexture, number> = {
 
 export interface EmitConfig {
   position: THREE.Vector3;
-  /** Anzahl Partikel (Standard 1) */
+  /** Number of particles (default 1) */
   count?: number;
-  /** Positions-Streuung (Kugelradius) */
+  /** Position spread (sphere radius) */
   spread?: number;
-  /** Basis-Geschwindigkeit */
+  /** Base velocity */
   velocity?: THREE.Vector3;
-  /** Zufällige Streuung pro Achse (±) */
+  /** Random spread per axis (±) */
   velocitySpread?: number;
-  /** Multiplikative Geschwindigkeits-Streuung 0..1 */
+  /** Multiplicative velocity spread 0..1 */
   speedJitter?: number;
-  /** Lebensdauer in Sekunden */
+  /** Lifetime in seconds */
   life?: number;
-  /** ± Streuung der Lebensdauer (Sekunden) */
+  /** ± lifetime spread (seconds) */
   lifeJitter?: number;
-  /** Größe (Weltmeter) zu Beginn / Ende */
+  /** Size (world meters) at start / end */
   sizeStart?: number;
   sizeEnd?: number;
-  /** Multiplikative Größen-Streuung 0..1 */
+  /** Multiplicative size spread 0..1 */
   sizeJitter?: number;
-  /** Startfarbe oder Palette (zufällige Auswahl) */
+  /** Start color or palette (random pick) */
   color?: number | readonly number[];
-  /** Endfarbe (Standard = Startfarbe) */
+  /** End color (default = start color) */
   colorEnd?: number;
   alphaStart?: number;
   alphaEnd?: number;
-  /** Fallbeschleunigung (m/s², positiv = nach unten) */
+  /** Fall acceleration (m/s², positive = downward) */
   gravity?: number;
-  /** Luftwiderstand (1/s) */
+  /** Air drag (1/s) */
   drag?: number;
   blending?: ParticleBlending;
   texture?: ParticleTexture;
-  /** Rotationsgeschwindigkeit (rad/s, zufälliges Vorzeichen) */
+  /** Rotation speed (rad/s, random sign) */
   spin?: number;
-  /** Zufällige Startrotation */
+  /** Random start rotation */
   randomRotation?: boolean;
-  /** Sprite entlang der projizierten Geschwindigkeit ausrichten (Funken/Streaks) */
+  /** Orient sprite along its projected velocity (sparks/streaks) */
   stretch?: boolean;
 }
 
 // ---------------------------------------------------------------------------
-// Atlas-Textur
+// Atlas texture
 // ---------------------------------------------------------------------------
 
 let atlasTexture: THREE.CanvasTexture | null = null;
@@ -110,7 +110,7 @@ function buildAtlas(): THREE.CanvasTexture {
     ctx.restore();
   };
 
-  // 0: weicher Punkt
+  // 0: soft dot
   cell(0, (cx, cy) => {
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, half);
     g.addColorStop(0, 'rgba(255,255,255,1)');
@@ -119,7 +119,7 @@ function buildAtlas(): THREE.CanvasTexture {
     ctx.fillStyle = g;
     ctx.fillRect(cx - half, cy - half, CELL, CELL);
   });
-  // 1: Funke (horizontaler Streak mit hellem Kern)
+  // 1: spark (horizontal streak with bright core)
   cell(1, (cx, cy) => {
     const g = ctx.createLinearGradient(cx - half, cy, cx + half, cy);
     g.addColorStop(0, 'rgba(255,255,255,0)');
@@ -135,7 +135,7 @@ function buildAtlas(): THREE.CanvasTexture {
     ctx.fillStyle = g2;
     ctx.fillRect(cx - half, cy - half, CELL, CELL);
   });
-  // 2: Rauchwolke (mehrere überlagerte weiche Kreise)
+  // 2: smoke cloud (several overlapping soft circles)
   cell(2, (cx, cy) => {
     const blobs: [number, number, number][] = [
       [0, 0, 0.55],
@@ -154,7 +154,7 @@ function buildAtlas(): THREE.CanvasTexture {
       ctx.fillRect(cx - half, cy - half, CELL, CELL);
     }
   });
-  // 3: Stern
+  // 3: star
   cell(3, (cx, cy) => {
     ctx.fillStyle = 'rgba(255,255,255,1)';
     drawStar(ctx, cx, cy, half * 0.92, half * 0.42);
@@ -163,12 +163,12 @@ function buildAtlas(): THREE.CanvasTexture {
     ctx.lineWidth = 3;
     ctx.stroke();
   });
-  // 4: Rechteck (Konfetti)
+  // 4: rectangle (confetti)
   cell(4, (cx, cy) => {
     ctx.fillStyle = 'rgba(255,255,255,1)';
     ctx.fillRect(cx - half * 0.7, cy - half * 0.4, half * 1.4, half * 0.8);
   });
-  // 5: Ring
+  // 5: ring
   cell(5, (cx, cy) => {
     ctx.strokeStyle = 'rgba(255,255,255,1)';
     ctx.lineWidth = half * 0.28;
@@ -182,7 +182,7 @@ function buildAtlas(): THREE.CanvasTexture {
     ctx.fillStyle = g;
     ctx.fillRect(cx - half, cy - half, CELL, CELL);
   });
-  // 6: Splitter (Dreieck/Scherbe)
+  // 6: shard (triangle/splinter)
   cell(6, (cx, cy) => {
     ctx.fillStyle = 'rgba(255,255,255,1)';
     ctx.beginPath();
@@ -192,7 +192,7 @@ function buildAtlas(): THREE.CanvasTexture {
     ctx.closePath();
     ctx.fill();
   });
-  // 7: Funkel-Kreuz
+  // 7: sparkle cross
   cell(7, (cx, cy) => {
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, half * 0.35);
     g.addColorStop(0, 'rgba(255,255,255,1)');
@@ -231,7 +231,7 @@ function buildAtlas(): THREE.CanvasTexture {
 const VERTEX = /* glsl */ `
   attribute vec3 aVelocity;
   attribute vec4 aColor;
-  attribute vec4 aMisc; // size, life 0..1, rotation, type(+8 wenn stretch)
+  attribute vec4 aMisc; // size, life 0..1, rotation, type(+8 if stretch)
   uniform float uScale;
   uniform float uAspect;
   varying vec4 vColor;
@@ -270,11 +270,11 @@ const FRAGMENT = /* glsl */ `
 
   void main() {
     vec2 uv = gl_PointCoord - 0.5;
-    // gl_PointCoord hat y nach unten → Rotation spiegeln, damit +rot = gegen Uhrzeigersinn
+    // gl_PointCoord has y pointing down → mirror the rotation so +rot = counter-clockwise
     float c = cos(vRot);
     float s = sin(vRot);
     uv = vec2(c * uv.x + s * uv.y, -s * uv.x + c * uv.y);
-    // Bei Rotation aus der Zelle rausragende Ecken abschneiden
+    // Cut off corners that stick out of the cell when rotated
     if (abs(uv.x) > 0.5 || abs(uv.y) > 0.5) discard;
     float col = mod(vType, 4.0);
     float row = floor(vType / 4.0);
@@ -297,7 +297,7 @@ class Pool {
   readonly geometry: THREE.BufferGeometry;
   readonly material: THREE.ShaderMaterial;
 
-  // GPU-Attribute
+  // GPU attributes
   readonly pos: Float32Array;
   readonly vel: Float32Array;
   readonly col: Float32Array;
@@ -307,7 +307,7 @@ class Pool {
   private readonly colAttr: THREE.BufferAttribute;
   private readonly miscAttr: THREE.BufferAttribute;
 
-  // CPU-Daten
+  // CPU data
   readonly age: Float32Array;
   readonly maxLife: Float32Array;
   readonly sizeStart: Float32Array;
@@ -348,7 +348,7 @@ class Pool {
     this.geometry.setAttribute('aColor', this.colAttr);
     this.geometry.setAttribute('aMisc', this.miscAttr);
     this.geometry.setDrawRange(0, 0);
-    // Bounding-Sphere riesig, damit nie gecullt wird
+    // Bounding sphere huge so it is never culled
     this.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
 
     this.material = new THREE.ShaderMaterial({
@@ -370,7 +370,7 @@ class Pool {
     this.points.name = `particles-${blending}`;
   }
 
-  /** Nach dem CPU-Update: Attribute hochladen */
+  /** After the CPU update: upload attributes */
   upload(): void {
     const n = this.alive;
     this.geometry.setDrawRange(0, n);
@@ -385,7 +385,7 @@ class Pool {
     this.miscAttr.needsUpdate = true;
   }
 
-  /** Partikel i durch das letzte lebende ersetzen */
+  /** Replace particle i with the last live particle */
   remove(i: number): void {
     const last = this.alive - 1;
     if (i !== last) {
@@ -449,18 +449,18 @@ export class ParticleSystem {
     this.globalFx = new GlobalFxListener(this);
   }
 
-  /** Anzahl lebender Partikel (Debug/HUD) */
+  /** Number of live particles (debug/HUD) */
   get aliveCount(): number {
     return this.additive.alive + this.normal.alive;
   }
 
-  /** Pixel-Ratio & Viewport-Höhe für korrekte Punktgrößen (nach setQuality/resize aufrufen) */
+  /** Pixel ratio & viewport height for correct point sizes (call after setQuality/resize) */
   setViewport(heightPx: number, pixelRatio: number): void {
     this.viewportHeight = heightPx;
     this.pixelRatio = pixelRatio;
   }
 
-  /** Kart registrieren: Zustand wird jeden Frame gelesen und Effekte automatisch emittiert */
+  /** Register a kart: its state is read every frame and effects are emitted automatically */
   attachKart(kart: IKart, model: KartModel): void {
     if (this.kartEmitters.some((e) => e.kart === kart)) return;
     this.kartEmitters.push(new KartFxEmitter(this, kart, model));
@@ -474,7 +474,7 @@ export class ParticleSystem {
     }
   }
 
-  /** Alle registrierten Karts (z. B. für Blitz-Effekte) */
+  /** All registered karts (e.g. for lightning effects) */
   get attachedKarts(): readonly KartFxEmitter[] {
     return this.kartEmitters;
   }
@@ -502,14 +502,14 @@ export class ParticleSystem {
 
     for (let n = 0; n < count; n++) {
       if (pool.alive >= pool.capacity) {
-        // Pool voll: ältestes (zufälliges) Partikel opfern
+        // Pool full: sacrifice the oldest (random) particle
         pool.remove(Math.floor(Math.random() * pool.alive));
       }
       const i = pool.alive++;
       const i3 = i * 3;
       const i4 = i * 4;
 
-      // Position (Kugelstreuung)
+      // Position (sphere spread)
       let ox = 0;
       let oy = 0;
       let oz = 0;
@@ -529,13 +529,13 @@ export class ParticleSystem {
       pool.pos[i3 + 1] = cfg.position.y + oy;
       pool.pos[i3 + 2] = cfg.position.z + oz;
 
-      // Geschwindigkeit
+      // Velocity
       const jitter = 1 + (Math.random() * 2 - 1) * speedJitter;
       pool.vel[i3] = ((vel ? vel.x : 0) + (Math.random() * 2 - 1) * vSpread) * jitter;
       pool.vel[i3 + 1] = ((vel ? vel.y : 0) + (Math.random() * 2 - 1) * vSpread) * jitter;
       pool.vel[i3 + 2] = ((vel ? vel.z : 0) + (Math.random() * 2 - 1) * vSpread) * jitter;
 
-      // Farbe
+      // Color
       const c = colorIsArray ? color[Math.floor(Math.random() * color.length)] : color;
       _tmpColor.setHex(c);
       pool.colStart[i3] = _tmpColor.r;
@@ -550,7 +550,7 @@ export class ParticleSystem {
       pool.col[i4 + 2] = pool.colStart[i3 + 2];
       pool.col[i4 + 3] = alphaStart;
 
-      // Lebenszeit, Größe, Physik
+      // Lifetime, size, physics
       pool.age[i] = 0;
       pool.maxLife[i] = Math.max(0.02, life + (Math.random() * 2 - 1) * lifeJitter);
       const sj = 1 + (Math.random() * 2 - 1) * sizeJitter;
@@ -576,7 +576,7 @@ export class ParticleSystem {
     // Kart-gebundene Emitter
     for (const e of this.kartEmitters) e.update(dt, this.elapsed);
 
-    // Punktgrößen-Skalierung: Weltmeter → Pixel bei Distanz 1
+    // Point size scaling: world meters → pixels at distance 1
     let scale = 500;
     let aspect = 1;
     if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
@@ -616,7 +616,7 @@ export class ParticleSystem {
       pool.pos[i3 + 1] += pool.vel[i3 + 1] * dt;
       pool.pos[i3 + 2] += pool.vel[i3 + 2] * dt;
 
-      // Größe / Farbe / Alpha (Alpha mit kurzem Fade-in gegen Popping)
+      // Size / color / alpha (alpha with a short fade-in against popping)
       const fadeIn = Math.min(1, age * 12);
       pool.misc[i4] = pool.sizeStart[i] + (pool.sizeEnd[i] - pool.sizeStart[i]) * t;
       pool.misc[i4 + 1] = t;
@@ -629,7 +629,7 @@ export class ParticleSystem {
     }
   }
 
-  /** Alle Partikel sofort entfernen (z. B. bei Rennen-Neustart) */
+  /** Remove all particles immediately (e.g. on race restart) */
   clear(): void {
     this.additive.alive = 0;
     this.normal.alive = 0;

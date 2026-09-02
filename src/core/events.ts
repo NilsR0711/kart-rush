@@ -3,8 +3,8 @@ import type { GameEvents, GameEventName } from './types';
 type Handler<K extends GameEventName> = (payload: GameEvents[K]) => void;
 
 /**
- * Typisierter, globaler Event-Bus. Wird von allen Subsystemen genutzt,
- * um entkoppelt zu kommunizieren (Physik → Audio/VFX/UI).
+ * Typed, global event bus. Used by all subsystems to communicate
+ * in a decoupled way (physics → audio/VFX/UI).
  */
 export class EventBus {
   private handlers = new Map<GameEventName, Set<Handler<any>>>();
@@ -38,7 +38,7 @@ export class EventBus {
       try {
         h(payload);
       } catch (err) {
-        console.error(`[EventBus] Fehler in Handler für "${name}":`, err);
+        console.error(`[EventBus] Error in handler for "${name}":`, err);
       }
     }
   }
@@ -48,5 +48,5 @@ export class EventBus {
   }
 }
 
-/** Globale Instanz – überall importierbar. */
+/** Global instance – importable everywhere. */
 export const events = new EventBus();

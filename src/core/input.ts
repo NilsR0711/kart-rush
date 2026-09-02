@@ -1,12 +1,12 @@
 /**
- * InputManager – Tastatur + Gamepad → KartInput.
+ * InputManager – keyboard + gamepad → KartInput.
  *
- * - Tastatur: Pfeile/WASD, Shift/Leertaste = Drift, E/Strg/X = Item,
- *   R/C = Rückblick, Escape/P = Pause.
- * - Gamepad (Standard-Mapping): RT Gas, LT Bremse, linker Stick lenken,
- *   A/RB Drift, X/LB Item, Y Rückblick, Start Pause. D-Pad als Fallback.
- * - Tastatur-Lenkung wird analog geglättet (Rampe ~0.12 s auf Vollausschlag).
- * - useItem ist eine Flanke: nur im Frame des Drückens true.
+ * - Keyboard: arrows/WASD, Shift/Space = drift, E/Ctrl/X = item,
+ *   R/C = rear view, Escape/P = pause.
+ * - Gamepad (standard mapping): RT gas, LT brake, left stick steering,
+ *   A/RB drift, X/LB item, Y rear view, Start pause. D-pad as fallback.
+ * - Keyboard steering is smoothed as an analog value (ramp ~0.12 s to full deflection).
+ * - useItem is edge-triggered: true only on the frame it's pressed.
  */
 import type { KartInput } from './types';
 
@@ -21,13 +21,13 @@ const KEYS = {
   pause: ['Escape', 'KeyP'],
 } as const;
 
-/** Tasten, deren Browser-Standardverhalten (Scrollen etc.) unterdrückt wird. */
+/** Keys whose default browser behavior (scrolling etc.) is suppressed. */
 const PREVENT_DEFAULT = new Set<string>([
   ...KEYS.forward, ...KEYS.backward, ...KEYS.left, ...KEYS.right,
   ...KEYS.drift, ...KEYS.item, ...KEYS.lookBack,
 ]);
 
-/** Standard-Gamepad-Mapping (W3C "standard") */
+/** Standard gamepad mapping (W3C "standard") */
 const GP = {
   A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9,
   DPAD_UP: 12, DPAD_DOWN: 13, DPAD_LEFT: 14, DPAD_RIGHT: 15,
@@ -35,22 +35,22 @@ const GP = {
 } as const;
 
 const GAMEPAD_DEADZONE = 0.15;
-/** Sekunden bis zum vollen Lenkausschlag per Tastatur */
+/** Seconds to reach full steering deflection via keyboard */
 const STEER_RAMP_UP = 0.12;
-/** Sekunden zurück in die Mitte (schneller, für Feingefühl) */
+/** Seconds back to center (faster, for responsiveness) */
 const STEER_RAMP_DOWN = 0.08;
-/** Sekunden für Gasrampe per Tastatur (kleine Glättung gegen Ruck) */
+/** Seconds for the throttle ramp via keyboard (small smoothing against jerkiness) */
 const THROTTLE_RAMP = 0.06;
 
 export class InputManager {
-  /** Aktuell gehaltene Tasten (KeyboardEvent.code) */
+  /** Currently held keys (KeyboardEvent.code) */
   private readonly held = new Set<string>();
-  /** Seit dem letzten update() neu gedrückte Tasten (werden in update() übernommen) */
+  /** Keys newly pressed since the last update() (applied within update()) */
   private readonly pendingPressed = new Set<string>();
-  /** Im aktuellen Frame neu gedrückte Tasten */
+  /** Keys newly pressed in the current frame */
   private readonly framePressed = new Set<string>();
 
-  /** Gamepad-Zustand des aktuellen und letzten Frames (für Flanken) */
+  /** Gamepad state of the current and previous frame (for edges) */
   private gpButtons: boolean[] = [];
   private gpPrevButtons: boolean[] = [];
   private gpAxisSteer = 0;
@@ -62,11 +62,11 @@ export class InputManager {
   private anyKeyFlank = false;
   private lastTime = 0;
 
-  /** Geglättete Achsen */
+  /** Smoothed axes */
   private steerValue = 0;
   private throttleValue = 0;
 
-  /** Wiederverwendetes Ergebnisobjekt (pro Frame gefüllt) */
+  /** Reused result object (filled every frame) */
   private readonly input: KartInput = {
     throttle: 0, steer: 0, drift: false, useItem: false, itemBackward: false, lookBack: false,
   };
@@ -88,12 +88,12 @@ export class InputManager {
   }
 
   // -------------------------------------------------------------------------
-  // Öffentliche API
+  // Public API
   // -------------------------------------------------------------------------
 
   /**
-   * Einmal pro Frame aufrufen, bevor getInput()/wasPressed() gelesen werden.
-   * @param dt optional Frame-Zeit in Sekunden; ohne Angabe wird intern gemessen.
+   * Call once per frame, before getInput()/wasPressed() are read.
+   * @param dt optional frame time in seconds; measured internally if omitted.
    */
   update(dt?: number): void {
     const now = typeof performance !== 'undefined' ? performance.now() : this.lastTime + 16.67;
@@ -102,7 +102,7 @@ export class InputManager {
     if (!(frameDt > 0)) frameDt = 1 / 60;
     if (frameDt > 0.1) frameDt = 0.1;
 
-    // Tastatur-Flanken übernehmen
+    // Apply keyboard edges
     this.framePressed.clear();
     for (const code of this.pendingPressed) this.framePressed.add(code);
     this.pendingPressed.clear();
@@ -110,59 +110,59 @@ export class InputManager {
 
     this.pollGamepad();
 
-    // Pause per Gamepad-Start (Tastatur-Pause wird direkt im keydown ausgelöst)
+    // Pause via gamepad start (keyboard pause is triggered directly in keydown)
     if (this.gpPressed(GP.START)) this.firePause();
 
     this.computeAxes(frameDt);
     this.fillInput();
   }
 
-  /** Aktueller Eingabezustand. Das Objekt wird pro Frame wiederverwendet – bei Bedarf kopieren. */
+  /** Current input state. The object is reused every frame – copy it if needed. */
   getInput(): KartInput {
     return this.input;
   }
 
-  /** Taste (KeyboardEvent.code) aktuell gehalten? */
+  /** Is the key (KeyboardEvent.code) currently held? */
   isPressed(code: string): boolean {
     return this.held.has(code);
   }
 
-  /** Taste in diesem Frame neu gedrückt (Flanke)? */
+  /** Was the key newly pressed this frame (edge)? */
   wasPressed(code: string): boolean {
     return this.framePressed.has(code);
   }
 
-  /** Irgendeine Taste oder Gamepad-Taste in diesem Frame neu gedrückt (für "Drücke eine Taste"). */
+  /** Was any key or gamepad button newly pressed this frame (for "press any key"). */
   get anyKeyDown(): boolean {
     return this.anyKeyFlank;
   }
 
-  /** Gamepad angeschlossen und aktiv? */
+  /** Is a gamepad connected and active? */
   get hasGamepad(): boolean {
     return this.gpConnected;
   }
 
-  /** Gamepad-Taste (Standard-Index) aktuell gehalten? */
+  /** Is the gamepad button (standard index) currently held? */
   isGamepadButton(index: number): boolean {
     return this.gpButtons[index] === true;
   }
 
-  /** Gamepad-Taste in diesem Frame neu gedrückt? */
+  /** Was the gamepad button newly pressed this frame? */
   wasGamepadButton(index: number): boolean {
     return this.gpPressed(index);
   }
 
-  /** Bestätigen (Enter/Space/A) – Flanke, praktisch für Menüs. */
+  /** Confirm (Enter/Space/A) – edge, useful for menus. */
   get confirmPressed(): boolean {
     return this.wasPressed('Enter') || this.wasPressed('Space') || this.wasPressed('NumpadEnter') || this.gpPressed(GP.A);
   }
 
-  /** Zurück (Escape/Backspace/B) – Flanke, praktisch für Menüs. */
+  /** Back (Escape/Backspace/B) – edge, useful for menus. */
   get backPressed(): boolean {
     return this.wasPressed('Escape') || this.wasPressed('Backspace') || this.gpPressed(GP.B);
   }
 
-  /** Menü-Navigation als Flanke: -1/0/1 horizontal bzw. vertikal. */
+  /** Menu navigation as an edge: -1/0/1 horizontal or vertical. */
   get navX(): number {
     if (this.wasPressed('ArrowLeft') || this.wasPressed('KeyA') || this.gpPressed(GP.DPAD_LEFT)) return -1;
     if (this.wasPressed('ArrowRight') || this.wasPressed('KeyD') || this.gpPressed(GP.DPAD_RIGHT)) return 1;
@@ -175,13 +175,13 @@ export class InputManager {
     return 0;
   }
 
-  /** Callback für Pause (Escape/P/Start). Gibt eine Abmelde-Funktion zurück. */
+  /** Callback for pause (Escape/P/Start). Returns an unsubscribe function. */
   onPause(cb: () => void): () => void {
     this.pauseHandlers.add(cb);
     return () => { this.pauseHandlers.delete(cb); };
   }
 
-  /** Alle Tasten loslassen (z. B. beim Phasenwechsel), damit nichts "hängen" bleibt. */
+  /** Release all keys (e.g. on phase change) so nothing stays "stuck". */
   clearAll(): void {
     this.held.clear();
     this.pendingPressed.clear();
@@ -203,11 +203,11 @@ export class InputManager {
   }
 
   // -------------------------------------------------------------------------
-  // Intern
+  // Internal
   // -------------------------------------------------------------------------
 
   private handleKeyDown(e: KeyboardEvent): void {
-    // Eingabefelder nicht stören
+    // Don't interfere with input fields
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
 
@@ -226,7 +226,7 @@ export class InputManager {
 
   private firePause(): void {
     for (const cb of Array.from(this.pauseHandlers)) {
-      try { cb(); } catch (err) { console.error('[InputManager] Pause-Handler Fehler:', err); }
+      try { cb(); } catch (err) { console.error('[InputManager] Pause handler error:', err); }
     }
   }
 
@@ -245,7 +245,7 @@ export class InputManager {
   }
 
   private pollGamepad(): void {
-    // Vorherigen Zustand sichern (Arrays tauschen statt neu allokieren)
+    // Save previous state (swap arrays instead of reallocating)
     const prev = this.gpPrevButtons;
     this.gpPrevButtons = this.gpButtons;
     this.gpButtons = prev;
@@ -274,7 +274,7 @@ export class InputManager {
       const b = pad.buttons[i];
       this.gpButtons[i] = b.pressed || b.value > 0.5;
     }
-    // Flanke bei irgendeiner neu gedrückten Gamepad-Taste
+    // Edge on any newly pressed gamepad button
     for (let i = 0; i < this.gpButtons.length; i++) {
       if (this.gpButtons[i] && !this.gpPrevButtons[i]) { this.anyKeyFlank = true; break; }
     }
@@ -291,13 +291,13 @@ export class InputManager {
   }
 
   private computeAxes(dt: number): void {
-    // --- Lenkung ---
+    // --- Steering ---
     let steerTarget = 0;
     if (this.anyHeld(KEYS.left)) steerTarget -= 1;
     if (this.anyHeld(KEYS.right)) steerTarget += 1;
 
     if (Math.abs(this.gpAxisSteer) > 0 && steerTarget === 0) {
-      // Analogstick: direkt, aber minimal geglättet gegen Stick-Rauschen
+      // Analog stick: direct, but minimally smoothed against stick noise
       this.steerValue = moveToward(this.steerValue, this.gpAxisSteer, dt / 0.03);
     } else {
       const ramp = steerTarget === 0 || Math.sign(steerTarget) !== Math.sign(this.steerValue) || Math.abs(this.steerValue) > Math.abs(steerTarget)
@@ -306,7 +306,7 @@ export class InputManager {
       this.steerValue = moveToward(this.steerValue, steerTarget, dt / ramp);
     }
 
-    // --- Gas/Bremse ---
+    // --- Throttle/brake ---
     let throttleTarget = 0;
     if (this.anyHeld(KEYS.forward)) throttleTarget += 1;
     if (this.anyHeld(KEYS.backward)) throttleTarget -= 1;

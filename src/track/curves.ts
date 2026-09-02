@@ -1,35 +1,35 @@
 /**
- * Handgestaltete Streckenführungen: Kontrollpunkte, Breitenprofile und
- * Feature-Positionen (Boost-Pads, Item-Reihen, Hindernisse, Sprung-Lücke).
+ * Hand-crafted track layouts: control points, width profiles, and
+ * feature positions (boost pads, item rows, obstacles, jump gap).
  *
- * Alle Positionen von Features werden als Streckenparameter t (0..1, bogenlängen-
- * normiert) angegeben, damit sie unabhängig von der Kurvenauflösung stabil bleiben.
+ * All feature positions are given as track parameter t (0..1, arc-length
+ * normalized) so they stay stable regardless of curve resolution.
  *
- * Koordinaten: X nach rechts, Z nach "unten" (Draufsicht), Y = Höhe.
- * Die Startlinie liegt immer am ersten Kontrollpunkt (t = 0), Fahrtrichtung +X.
- * Diese Datei ist bewusst DOM-frei und ohne Three.js-Import, damit sie in
- * Node-Testskripten isoliert geladen werden kann.
+ * Coordinates: X to the right, Z "downward" (top-down view), Y = height.
+ * The start line always sits at the first control point (t = 0), driving direction +X.
+ * This file is deliberately DOM-free and has no Three.js import, so it can be
+ * loaded in isolation in Node test scripts.
  */
 
 export type Vec3Tuple = readonly [number, number, number];
 
-/** Stützpunkt des Breitenprofils: halbe Straßenbreite bei Parameter t. */
+/** Control point of the width profile: half road width at parameter t. */
 export interface WidthKey {
   t: number;
   halfWidth: number;
 }
 
-/** Sprungschanze: hebt die Straße über `length` Meter vor `t` um bis zu `height` an. */
+/** Jump ramp: raises the road over `length` meters before `t` by up to `height`. */
 export interface RampDef {
-  /** Parameter der Absprungkante */
+  /** Parameter of the take-off edge */
   t: number;
-  /** Länge der Anhebung in Metern (vor der Kante) */
+  /** Length of the ramp-up in meters (before the edge) */
   length: number;
-  /** Maximale Anhebung in Metern (an der Kante) */
+  /** Maximum elevation in meters (at the edge) */
   height: number;
 }
 
-/** Lücke in der Straße (Void-Surface). Beginnt bei t, ist `length` Meter lang. */
+/** Gap in the road (void surface). Starts at t, is `length` meters long. */
 export interface GapDef {
   t: number;
   length: number;
@@ -48,60 +48,60 @@ export type ObstacleKind =
 
 export interface ObstacleDef {
   kind: ObstacleKind;
-  /** Parameter entlang der Strecke */
+  /** Parameter along the track */
   t: number;
-  /** Seitlicher Versatz in Metern (negativ = links in Fahrtrichtung) */
+  /** Lateral offset in meters (negative = left in the driving direction) */
   lateral: number;
-  /** Optionaler Skalierungsfaktor */
+  /** Optional scale factor */
   scale?: number;
 }
 
 export interface TrackLayout {
   id: string;
-  /** Zufalls-Seed für Terrain und Deko */
+  /** Random seed for terrain and decorations */
   seed: number;
   controlPoints: Vec3Tuple[];
-  /** Halbe Straßenbreite als Profil (linear interpoliert, zyklisch) */
+  /** Half road width as a profile (linearly interpolated, cyclic) */
   widthProfile: WidthKey[];
-  /** Verstärkung der Kurvenüberhöhung (Radiant pro Krümmung 1/m) */
+  /** Curve banking gain (radians per curvature 1/m) */
   bankGain: number;
-  /** Maximale Überhöhung in Radiant */
+  /** Maximum banking in radians */
   maxBank: number;
-  /** Boost-Pad-Mittelpunkte (t) */
+  /** Boost pad center points (t) */
   boostPads: number[];
-  /** Item-Box-Reihen (t) */
+  /** Item box rows (t) */
   itemRows: number[];
-  /** Checkpoints (t), erster = 0 */
+  /** Checkpoints (t), first = 0 */
   checkpoints: number[];
-  /** Hindernisse auf/neben der Strecke */
+  /** Obstacles on/beside the track */
   obstacles: ObstacleDef[];
   ramps: RampDef[];
   gap?: GapDef;
-  /** t-Werte, vor denen Richtungspfeile stehen (scharfe Kurven) */
+  /** t values before which direction arrows are placed (sharp curves) */
   arrowSpots: number[];
 }
 
 // ---------------------------------------------------------------------------
-// Sonnen-Rundkurs (Wiese): weite Kurven, sanfte Hügel, eine Haarnadel im Osten
+// Sunny Circuit (meadow): wide curves, gentle hills, one hairpin in the east
 // ---------------------------------------------------------------------------
 const SUNNY_CIRCUIT: TrackLayout = {
   id: 'sunny-circuit',
   seed: 101,
   controlPoints: [
-    [-60, 0, 0],      // Start/Ziel – lange Gerade nach Osten
+    [-60, 0, 0],      // Start/finish - long straight to the east
     [40, 0, 0],
     [140, 0, 0],
     [232, 0, -8],
-    [268, 1, -42],    // Haarnadel Ost
+    [268, 1, -42],    // Hairpin east
     [250, 2, -78],
     [200, 3, -92],
     [140, 5, -98],
-    [88, 8, -132],    // S-Kurve 1
-    [30, 10, -102],   // S-Kurve 2 (Kuppe)
-    [-30, 9, -142],   // S-Kurve 3
+    [88, 8, -132],    // S-curve 1
+    [30, 10, -102],   // S-curve 2 (crest)
+    [-30, 9, -142],   // S-curve 3
     [-110, 7, -164],
     [-190, 5, -172],
-    [-252, 3, -140],  // großer Sweeper West
+    [-252, 3, -140],  // big sweeper west
     [-278, 1, -80],
     [-250, 0, -26],
     [-172, 0, 0],
@@ -138,32 +138,32 @@ const SUNNY_CIRCUIT: TrackLayout = {
 };
 
 // ---------------------------------------------------------------------------
-// Dünen-Drift (Wüste): Serpentine mit zwei Haarnadeln zwischen Felsen
+// Dune Drift (desert): switchback with two hairpins between rocks
 // ---------------------------------------------------------------------------
-const D = 0.72; // Grundriss-Skalierung
+const D = 0.72; // Layout scale
 const DUNE_DRIFT: TrackLayout = {
   id: 'dune-drift',
   seed: 202,
   controlPoints: [
-    [-50 * D, 0, 0 * D],      // Start – Gerade nach Osten
+    [-50 * D, 0, 0 * D],      // Start - straight to the east
     [60 * D, 0, 0 * D],
     [150 * D, 1, -8 * D],
-    [204 * D, 3, -48 * D],    // Haarnadel 1
+    [204 * D, 3, -48 * D],    // Hairpin 1
     [188 * D, 5, -108 * D],
     [132 * D, 6, -118 * D],
-    [104 * D, 8, -72 * D],    // kurzer Stich nach Norden
+    [104 * D, 8, -72 * D],    // short stab to the north
     [44 * D, 10, -60 * D],
     [-18 * D, 9, -100 * D],
-    [-42 * D, 7, -160 * D],   // Bogen nach Süden
+    [-42 * D, 7, -160 * D],   // arc to the south
     [8 * D, 5, -200 * D],
     [90 * D, 3, -214 * D],
     [160 * D, 2, -192 * D],
-    [206 * D, 3, -250 * D],   // Haarnadel 2
+    [206 * D, 3, -250 * D],   // Hairpin 2
     [166 * D, 2, -294 * D],
     [80 * D, 1, -288 * D],
     [-40 * D, 0, -262 * D],
     [-150 * D, 2, -232 * D],
-    [-222 * D, 5, -170 * D],  // großer Sweeper West
+    [-222 * D, 5, -170 * D],  // big sweeper west
     [-234 * D, 6, -92 * D],
     [-194 * D, 3, -30 * D],
     [-130 * D, 0, 0 * D],
@@ -203,9 +203,9 @@ const DUNE_DRIFT: TrackLayout = {
 };
 
 // ---------------------------------------------------------------------------
-// Frostgipfel (Schnee): Bergauf-Passage, Haarnadel, großer Sprung über eine Schlucht
+// Frost Peak (snow): uphill passage, hairpin, big jump over a ravine
 // ---------------------------------------------------------------------------
-const S = 0.61; // Grundriss-Skalierung
+const S = 0.61; // Layout scale
 const FROST_PEAK: TrackLayout = {
   id: 'frost-peak',
   seed: 303,
@@ -219,20 +219,20 @@ const FROST_PEAK: TrackLayout = {
     [82 * S, 7, -88 * S],     // Chicane
     [30 * S, 9, -108 * S],
     [-42 * S, 11, -96 * S],
-    [-108 * S, 13, -112 * S], // Haarnadel (bergauf)
+    [-108 * S, 13, -112 * S], // Hairpin (uphill)
     [-142 * S, 15, -156 * S],
     [-100 * S, 17, -186 * S],
     [-30 * S, 18, -180 * S],
-    [32 * S, 17.5, -176 * S], // Absprung
-    [104 * S, 10, -176 * S],  // Landung (tiefer)
+    [32 * S, 17.5, -176 * S], // Take-off
+    [104 * S, 10, -176 * S],  // Landing (lower)
     [172 * S, 8, -196 * S],
-    [222 * S, 7, -256 * S],   // Sweeper Ost
+    [222 * S, 7, -256 * S],   // Sweeper east
     [186 * S, 6, -312 * S],
     [100 * S, 5, -318 * S],
     [0, 4, -306 * S],
     [-124 * S, 3, -306 * S],
     [-228 * S, 2, -276 * S],
-    [-276 * S, 1, -192 * S],  // Sweeper West
+    [-276 * S, 1, -192 * S],  // Sweeper west
     [-268 * S, 0, -100 * S],
     [-226 * S, 0, -30 * S],
     [-150 * S, 0, -2 * S],
@@ -272,9 +272,9 @@ const FROST_PEAK: TrackLayout = {
 };
 
 // ---------------------------------------------------------------------------
-// Neon-Nacht (Stadt): 90°-Ecken, Chicane, Haarnadel, großer Sweeper
+// Neon Night (city): 90-degree corners, chicane, hairpin, big sweeper
 // ---------------------------------------------------------------------------
-const N = 0.62; // Grundriss-Skalierung
+const N = 0.62; // Layout scale
 const NEON_NIGHT: TrackLayout = {
   id: 'neon-night',
   seed: 404,
@@ -282,19 +282,19 @@ const NEON_NIGHT: TrackLayout = {
     [-50 * N, 0, 0],       // Start
     [60 * N, 0, 0],
     [150 * N, 0, 0],
-    [206 * N, 0, -16 * N],  // 90°-Ecke
+    [206 * N, 0, -16 * N],  // 90-degree corner
     [216 * N, 0, -72 * N],
     [190 * N, 0, -112 * N],
     [130 * N, 0, -116 * N],
     [60 * N, 3, -100 * N],  // Chicane
     [0, 5, -126 * N],
     [-70 * N, 6, -116 * N],
-    [-122 * N, 5, -152 * N], // Serpentinen-Bogen
+    [-122 * N, 5, -152 * N], // Switchback arc
     [-100 * N, 3, -202 * N],
     [-40 * N, 1, -216 * N],
     [60 * N, 0, -222 * N],
     [150 * N, 0, -226 * N],
-    [218 * N, 0, -252 * N],  // Haarnadel
+    [218 * N, 0, -252 * N],  // Hairpin
     [202 * N, 2, -304 * N],
     [130 * N, 4, -312 * N],
     [20 * N, 5, -306 * N],
@@ -348,14 +348,14 @@ export const TRACK_LAYOUTS: Record<string, TrackLayout> = {
   [NEON_NIGHT.id]: NEON_NIGHT,
 };
 
-/** Layout zu einer Strecken-ID; wirft bei unbekannter ID. */
+/** Layout for a track ID; throws for an unknown ID. */
 export function getLayout(id: string): TrackLayout {
   const layout = TRACK_LAYOUTS[id];
-  if (!layout) throw new Error(`[track] Unbekannte Strecken-ID: ${id}`);
+  if (!layout) throw new Error(`[track] Unknown track ID: ${id}`);
   return layout;
 }
 
-/** Halbe Straßenbreite bei t (lineare, zyklische Interpolation des Profils). */
+/** Half road width at t (linear, cyclic interpolation of the profile). */
 export function widthAt(profile: WidthKey[], t: number): number {
   const u = t - Math.floor(t);
   const n = profile.length;
@@ -365,12 +365,12 @@ export function widthAt(profile: WidthKey[], t: number): number {
     const tb = i + 1 < n ? b.t : b.t + 1;
     if (u >= a.t && u < tb) {
       const f = (u - a.t) / Math.max(1e-6, tb - a.t);
-      // weiche Übergänge
+      // smooth transitions
       const s = f * f * (3 - 2 * f);
       return a.halfWidth + (b.halfWidth - a.halfWidth) * s;
     }
   }
-  // u liegt vor dem ersten Key → Interpolation vom letzten zum ersten
+  // u lies before the first key -> interpolate from the last to the first
   const last = profile[n - 1];
   const first = profile[0];
   const span = first.t + 1 - last.t;

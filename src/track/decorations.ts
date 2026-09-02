@@ -1,10 +1,10 @@
 /**
- * Prozedurale Streckendeko je Thema. Alles über InstancedMesh mit gemergten,
- * vertexgefärbten Low-Poly-Geometrien (ein Draw-Call pro Objektart).
+ * Procedural track decorations per theme. Everything via InstancedMesh with
+ * merged, vertex-colored low-poly geometries (one draw call per object type).
  *
- * Enthält außerdem die Hindernisse aus dem Layout (Meshes + Kollider) und die
- * thema-übergreifenden Elemente: Streckenposten-Flaggen (wehend), Richtungspfeile,
- * Reifenstapel, Tribüne mit Publikum an Start/Ziel, Wolken.
+ * Also contains the obstacles from the layout (meshes + colliders) and the
+ * cross-theme elements: waving marshal flags, direction arrows, tire stacks,
+ * grandstand with audience at start/finish, clouds.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -33,10 +33,10 @@ export interface DecoBuild {
 }
 
 // ---------------------------------------------------------------------------
-// Geometrie-Helfer
+// Geometry helpers
 // ---------------------------------------------------------------------------
 
-/** Setzt eine konstante Vertex-Farbe auf die Geometrie (in-place) und gibt sie zurück. */
+/** Sets a constant vertex color on the geometry (in-place) and returns it. */
 function colored(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   const c = new THREE.Color(color);
   const n = g.getAttribute('position').count;
@@ -50,7 +50,7 @@ function colored(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   return g;
 }
 
-/** Vertex-Farbe mit Verlauf von unten (a) nach oben (b). */
+/** Vertex color with a gradient from bottom (a) to top (b). */
 function gradientColored(g: THREE.BufferGeometry, a: number, b: number): THREE.BufferGeometry {
   g.computeBoundingBox();
   const bb = g.boundingBox ?? new THREE.Box3();
@@ -71,10 +71,10 @@ function gradientColored(g: THREE.BufferGeometry, a: number, b: number): THREE.B
   return g;
 }
 
-/** Mergt Teile zu einer Geometrie; jedes Teil muss position/normal/uv/color haben. */
+/** Merges parts into one geometry; each part must have position/normal/uv/color. */
 function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  // Polyeder-Geometrien (Icosahedron/Dodecahedron) sind non-indexed, Box/Cylinder
-  // indexed – für den Merge alles auf non-indexed vereinheitlichen.
+  // Polyhedron geometries (Icosahedron/Dodecahedron) are non-indexed, Box/Cylinder
+  // are indexed - unify everything to non-indexed for the merge.
   const normalized = parts.map((g) => {
     if (!g.index) return g;
     const ni = g.toNonIndexed();
@@ -82,7 +82,7 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
     return ni;
   });
   const merged = mergeGeometries(normalized, false);
-  if (!merged) throw new Error('[track] Geometrie-Merge fehlgeschlagen');
+  if (!merged) throw new Error('[track] Geometry merge failed');
   for (const p of normalized) p.dispose();
   merged.computeBoundingSphere();
   return merged;
@@ -102,7 +102,7 @@ function blob(r: number, color: number, x = 0, y = 0, z = 0, detail = 1): THREE.
 }
 
 // ---------------------------------------------------------------------------
-// Modelle (Ursprung am Boden, +Y nach oben)
+// Models (origin at the ground, +Y up)
 // ---------------------------------------------------------------------------
 
 function modelTree(rng: () => number): THREE.BufferGeometry {
@@ -254,10 +254,10 @@ function modelLamp(): THREE.BufferGeometry {
 }
 
 function modelBuilding(w: number, h: number, d: number, tint: number): THREE.BufferGeometry {
-  // Wände mit Fenster-UVs (Fenster ~3 m hoch, ~2,5 m breit)
+  // Walls with window UVs (windows ~3 m tall, ~2.5 m wide)
   const g = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0);
   const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-  // BoxGeometry-Reihenfolge der Gruppen: px, nx, py, ny, pz, nz – je 4 Vertices
+  // BoxGeometry group order: px, nx, py, ny, pz, nz - 4 vertices each
   const faceRepeat: Array<[number, number]> = [
     [d / 2.5, h / 3],
     [d / 2.5, h / 3],
@@ -281,7 +281,7 @@ function modelGrandstandTier(width: number): THREE.BufferGeometry {
   for (let i = 0; i < 4; i++) {
     parts.push(box(width, 0.9, 2.2, i % 2 === 0 ? 0x5b6470 : 0x6c7684, 0, 0.45 + i * 0.9, -i * 2.2));
   }
-  // Dach + Stützen
+  // Roof + supports
   parts.push(box(width + 1, 0.3, 9.5, 0xd93535, 0, 5.6, -3.4));
   parts.push(box(0.3, 5.5, 0.3, 0x30343c, -width / 2, 2.8, -7.6));
   parts.push(box(0.3, 5.5, 0.3, 0x30343c, width / 2, 2.8, -7.6));
@@ -346,7 +346,7 @@ function modelRuin(): THREE.BufferGeometry {
 }
 
 // ---------------------------------------------------------------------------
-// Wehendes Flaggen-Material (onBeforeCompile) – Aufhängung an uv.x = 0
+// Waving flag material (onBeforeCompile) - mounted at uv.x = 0
 // ---------------------------------------------------------------------------
 
 function createFlagMaterial(time: THREE.IUniform<number>): THREE.MeshStandardMaterial {
@@ -373,7 +373,7 @@ function createFlagMaterial(time: THREE.IUniform<number>): THREE.MeshStandardMat
 }
 
 // ---------------------------------------------------------------------------
-// Richtungspfeil-Textur (gelb/schwarz Chevrons)
+// Direction arrow texture (yellow/black chevrons)
 // ---------------------------------------------------------------------------
 
 function createArrowTexture(anisotropy: number): THREE.CanvasTexture {
@@ -381,7 +381,7 @@ function createArrowTexture(anisotropy: number): THREE.CanvasTexture {
   canvas.width = 256;
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('[track] 2D-Canvas-Kontext nicht verfügbar');
+  if (!ctx) throw new Error('[track] 2D canvas context not available');
   ctx.fillStyle = '#111111';
   ctx.fillRect(0, 0, 256, 128);
   ctx.fillStyle = '#ffd21f';
@@ -404,17 +404,17 @@ function createArrowTexture(anisotropy: number): THREE.CanvasTexture {
 }
 
 // ---------------------------------------------------------------------------
-// Platzierung
+// Placement
 // ---------------------------------------------------------------------------
 
 interface Placement {
   x: number;
   y: number;
   z: number;
-  /** Rotation um Y */
+  /** Rotation around Y */
   yaw: number;
   scale: number;
-  /** Abstand zur Mittellinie */
+  /** Distance to the centerline */
   d: number;
   t: number;
 }
@@ -430,7 +430,7 @@ class Placer {
     this.hasGap = !!ctx.layout.gap;
   }
 
-  /** Gibt true, wenn (x,z) in der Schlucht oder auf einer Flachstelle (Wasser) liegt. */
+  /** Returns true if (x,z) is in the ravine or on a flat spot (water). */
   private blocked(x: number, z: number): boolean {
     if (this.hasGap && this.ctx.field.ravineDepthAt(x, z) < -0.5) return true;
     for (const fs of this.ctx.flatSpots) {
@@ -441,7 +441,7 @@ class Placer {
     return false;
   }
 
-  /** Zufällige Punkte mit Abstand [minD, maxD] zur Mittellinie. */
+  /** Random points with distance [minD, maxD] to the centerline. */
   scatter(count: number, minD: number, maxD: number, scaleMin = 0.9, scaleMax = 1.2, minSpacing = 0): Placement[] {
     const b = this.ctx.sampler.bounds;
     const out: Placement[] = [];
@@ -474,7 +474,7 @@ class Placer {
     return out;
   }
 
-  /** Punkte entlang der Strecke mit festem seitlichen Versatz (beide Seiten oder eine). */
+  /** Points along the track with a fixed lateral offset (both sides or one). */
   alongTrack(spacing: number, lateral: number, sides: Array<-1 | 1>, tFilter?: (t: number) => boolean): Placement[] {
     const s = createTrackSample();
     const out: Placement[] = [];
@@ -497,7 +497,7 @@ class Placer {
     return out;
   }
 
-  /** Position auf/neben der Straße bei (t, lateral); Höhe = Straße oder Terrain. */
+  /** Position on/beside the road at (t, lateral); height = road or terrain. */
   at(t: number, lateral: number): Placement {
     const s = this.ctx.sampler.sample(t, createTrackSample());
     const p = new THREE.Vector3().copy(s.position).addScaledVector(s.right, lateral);
@@ -514,7 +514,7 @@ class Placer {
 }
 
 // ---------------------------------------------------------------------------
-// Instanzierung
+// Instancing
 // ---------------------------------------------------------------------------
 
 const M4 = new THREE.Matrix4();
@@ -551,7 +551,7 @@ function stdMat(opts: Partial<THREE.MeshStandardMaterialParameters> = {}): THREE
 }
 
 // ---------------------------------------------------------------------------
-// Haupt-Builder
+// Main builder
 // ---------------------------------------------------------------------------
 
 export function buildDecorations(ctx: DecoContext): DecoBuild {
@@ -572,10 +572,10 @@ export function buildDecorations(ctx: DecoContext): DecoBuild {
     disposables.push(...d);
   };
 
-  // ---- Hindernisse aus dem Layout ----
+  // ---- Obstacles from the layout ----
   buildObstacles(ctx, placer, layout.obstacles, colliders, add, rng);
 
-  // ---- Thema-Deko ----
+  // ---- Theme decorations ----
   switch (theme) {
     case 'meadow':
       buildMeadow(ctx, placer, pal, add, updaters, colliders);
@@ -591,7 +591,7 @@ export function buildDecorations(ctx: DecoContext): DecoBuild {
       break;
   }
 
-  // ---- Streckenposten-Flaggen (wehend) in Kurven ----
+  // ---- Marshal flags (waving) in curves ----
   {
     const flagMat = createFlagMaterial(flagTime);
     const flagGeo = new THREE.PlaneGeometry(1.5, 1.0, 10, 4).translate(0.75, 0, 0);
@@ -607,7 +607,7 @@ export function buildDecorations(ctx: DecoContext): DecoBuild {
     const col = new THREE.Color();
     for (let i = 0; i < spots.length; i++) {
       const p = spots[i];
-      // Flagge weht "nach hinten" (entgegen der Fahrtrichtung)
+      // Flag waves "backward" (against the driving direction)
       Q.setFromAxisAngle(UP, p.yaw + Math.PI / 2);
       V.set(p.x, p.y + 2.9, p.z);
       SCL.set(1, 1, 1);
@@ -623,7 +623,7 @@ export function buildDecorations(ctx: DecoContext): DecoBuild {
     add(flags, flagGeo, flagMat);
   }
 
-  // ---- Richtungspfeile vor scharfen Kurven ----
+  // ---- Direction arrows before sharp curves ----
   {
     const arrowTex = createArrowTexture(ctx.anisotropy);
     const boardGeo = new THREE.PlaneGeometry(3.2, 1.6);
@@ -642,15 +642,15 @@ export function buildDecorations(ctx: DecoContext): DecoBuild {
       sampler.sample(t + 40 / L, s);
       const i = Math.floor(wrapT(t + 40 / L) * sampler.count);
       const k = sampler.curvature[i];
-      // Schild auf der Kurvenaußenseite, 30 m vor dem Scheitel
+      // Sign on the outside of the curve, 30 m before the apex
       const outside: -1 | 1 = k > 0 ? -1 : 1;
       const p = placer.at(t, outside * (s.halfWidth + 3.2));
-      const yawFace = p.yaw + Math.PI; // Fläche zeigt zu den ankommenden Fahrern
+      const yawFace = p.yaw + Math.PI; // Face points toward the incoming drivers
       const board = new THREE.Mesh(boardGeo, boardMat);
       board.position.set(p.x, p.y + 2.3, p.z);
       board.rotation.y = yawFace;
-      // Lokal +X der Tafel zeigt (nach der Drehung) nach links aus Fahrersicht; die
-      // Textur-Chevrons zeigen nach +u → bei Rechtskurve spiegeln, damit sie nach rechts zeigen
+      // Local +X of the board points (after rotation) to the left from the driver's view; the
+      // texture chevrons point toward +u -> mirror on a right turn so they point right
       board.scale.x = k > 0 ? -1 : 1;
       board.castShadow = true;
       group.add(board);
@@ -664,7 +664,7 @@ export function buildDecorations(ctx: DecoContext): DecoBuild {
     disposables.push(arrowTex, boardGeo, boardMat, legGeo, legMat);
   }
 
-  // ---- Tribüne mit Publikum an Start/Ziel (links der Strecke) ----
+  // ---- Grandstand with audience at start/finish (left of the track) ----
   {
     const s = sampler.sample(20 / L, createTrackSample());
     const width = 26;
@@ -672,14 +672,14 @@ export function buildDecorations(ctx: DecoContext): DecoBuild {
     const standMat = stdMat();
     const stand = new THREE.Mesh(standGeo, standMat);
     const p = placer.at(24 / L, -(s.halfWidth + 6.5));
-    // Tribüne blickt zur Strecke: lokale -Z zeigt weg von der Strecke → um 90° drehen
+    // Grandstand faces the track: local -Z points away from the track -> rotate 90 degrees
     stand.position.set(p.x, p.y, p.z);
     stand.rotation.y = p.yaw + Math.PI / 2;
     stand.castShadow = true;
     stand.receiveShadow = true;
     add(stand, standGeo, standMat);
 
-    // Publikum: kleine Kugeln in Zufallsfarben, wippen im update
+    // Audience: small spheres in random colors, bob in update
     const headGeo = new THREE.IcosahedronGeometry(0.32, 1);
     const bodyGeo = new THREE.CylinderGeometry(0.22, 0.28, 0.7, 6).translate(0, -0.55, 0);
     const audienceGeo = merge([colored(headGeo, 0xffffff), colored(bodyGeo, 0xffffff)]);
@@ -695,7 +695,7 @@ export function buildDecorations(ctx: DecoContext): DecoBuild {
     let k = 0;
     for (let row = 0; row < 4; row++) {
       for (let c = 0; c < perRow; c++) {
-        if (rng() < 0.12) continue; // Lücken
+        if (rng() < 0.12) continue; // Gaps
         local.set(-width / 2 + 0.45 + c * 0.9 + (rng() - 0.5) * 0.3, 0.9 + row * 0.9 + 0.95, -row * 2.2 - 0.3);
         local.applyAxisAngle(UP, stand.rotation.y).add(stand.position);
         Q.setFromAxisAngle(UP, stand.rotation.y);
@@ -725,7 +725,7 @@ export function buildDecorations(ctx: DecoContext): DecoBuild {
     });
   }
 
-  // ---- Wolken (nur tagsüber) ----
+  // ---- Clouds (daytime only) ----
   if (theme !== 'night') {
     const cloudGeo = modelCloud(rng);
     const cloudMat = stdMat({ flatShading: true, roughness: 1, transparent: true, opacity: 0.92, depthWrite: false });
@@ -765,7 +765,7 @@ type AddFn = (mesh: THREE.Object3D, ...d: Array<{ dispose(): void }>) => void;
 type Updater = (dt: number, elapsed: number) => void;
 
 // ---------------------------------------------------------------------------
-// Hindernisse
+// Obstacles
 // ---------------------------------------------------------------------------
 
 function buildObstacles(ctx: DecoContext, placer: Placer, defs: ObstacleDef[], colliders: ObstacleCollider[], add: AddFn, rng: () => number): void {
@@ -829,7 +829,7 @@ function buildObstacles(ctx: DecoContext, placer: Placer, defs: ObstacleDef[], c
   }
 }
 
-/** Baum-/Objektkollider für Deko nahe der Strecke (Kugel am Stamm). */
+/** Tree/object colliders for decorations near the track (sphere at the trunk). */
 function addNearColliders(placements: Placement[], colliders: ObstacleCollider[], maxD: number, radius: number): void {
   for (const p of placements) {
     if (p.d <= maxD) colliders.push({ kind: 'sphere', position: new THREE.Vector3(p.x, p.y + radius, p.z), radius: radius * p.scale });
@@ -837,12 +837,12 @@ function addNearColliders(placements: Placement[], colliders: ObstacleCollider[]
 }
 
 // ---------------------------------------------------------------------------
-// Wiese
+// Meadow
 // ---------------------------------------------------------------------------
 
 function buildMeadow(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: AddFn, updaters: Updater[], colliders: ObstacleCollider[]): void {
   const rng = placer.rng;
-  // Laubbäume: nah (mit Kollidern) und fern
+  // Deciduous trees: near (with colliders) and far
   for (let variant = 0; variant < 3; variant++) {
     const geo = modelTree(rng);
     const mat = stdMat();
@@ -851,7 +851,7 @@ function buildMeadow(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
     addNearColliders(near, colliders, 32, 0.6);
     add(instanced(geo, mat, near.concat(far)), geo, mat);
   }
-  // Büsche & Blumen
+  // Bushes & flowers
   {
     const geo = modelBush();
     const mat = stdMat();
@@ -862,27 +862,27 @@ function buildMeadow(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
     const mat = stdMat({ vertexColors: false });
     const spots = placer.scatter(700, 3, 90, 0.8, 1.4);
     const mesh = instanced(geo, mat, spots, { castShadow: false });
-    // Blüten-Farbe per Instanz
+    // Blossom color per instance
     const col = new THREE.Color();
     const cols = [0xff5f9e, 0xffe14d, 0xffffff, 0xff8a3d, 0x9c6bff];
     for (let i = 0; i < spots.length; i++) mesh.setColorAt(i, col.setHex(cols[i % cols.length]));
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     add(mesh, geo, mat);
   }
-  // Zäune entlang ausgewählter Abschnitte
+  // Fences along selected sections
   {
     const geo = modelFencePost();
     const mat = stdMat();
     const spots = placer.alongTrack(3, 5.5, [-1, 1], (t) => (t > 0.05 && t < 0.2) || (t > 0.55 && t < 0.7) || (t > 0.86 && t < 0.98));
     add(instanced(geo, mat, spots), geo, mat);
   }
-  // Heuballen
+  // Hay bales
   {
     const geo = modelHay();
     const mat = stdMat();
     add(instanced(geo, mat, placer.scatter(30, 8, 80, 0.9, 1.2, 6)), geo, mat);
   }
-  // Windmühle mit rotierenden Flügeln
+  // Windmill with rotating blades
   {
     const towerGeo = modelWindmillTower();
     const bladesGeo = modelWindmillBlades();
@@ -903,7 +903,7 @@ function buildMeadow(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
       });
     }
   }
-  // Ballons (schweben & wippen)
+  // Balloons (float & bob)
   {
     const balloonGroup = new THREE.Group();
     const cols = [0xe53935, 0xfdd835, 0x1e88e5, 0x43a047, 0xff7043];
@@ -928,7 +928,7 @@ function buildMeadow(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
       }
     });
   }
-  // See (dekorativ, weit weg)
+  // Lake (decorative, far away)
   for (const fs of ctx.flatSpots) {
     const water = createWaterMesh(fs.x, fs.z, fs.y + 0.3, fs.radius, pal.water);
     water.material.uniforms.uFogColor.value.setHex(pal.fogColor);
@@ -938,7 +938,7 @@ function buildMeadow(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
     updaters.push((_dt, elapsed) => {
       water.material.uniforms.uTime.value = elapsed;
     });
-    // Ein paar Bäume ums Ufer
+    // A few trees around the shore
     const geo = modelTree(rng);
     const mat = stdMat();
     const ring: Placement[] = [];
@@ -954,12 +954,12 @@ function buildMeadow(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
 }
 
 // ---------------------------------------------------------------------------
-// Wüste
+// Desert
 // ---------------------------------------------------------------------------
 
 function buildDesert(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: AddFn, updaters: Updater[], colliders: ObstacleCollider[]): void {
   const rng = placer.rng;
-  // Kakteen
+  // Cacti
   {
     const geo = modelCactus();
     const mat = stdMat();
@@ -968,7 +968,7 @@ function buildDesert(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
     addNearColliders(near, colliders, 32, 0.6);
     add(instanced(geo, mat, near.concat(far)), geo, mat);
   }
-  // Felsformationen (mehrere Varianten, teils riesig)
+  // Rock formations (several variants, some huge)
   for (let v = 0; v < 4; v++) {
     const geo = modelRock(rng, [0xb08a5e, 0xc39a6a, 0x9d7a52, 0xa8825c][v]);
     const mat = stdMat();
@@ -977,7 +977,7 @@ function buildDesert(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
     addNearColliders(near, colliders, 32, 1.2);
     add(instanced(geo, mat, near.concat(far)), geo, mat);
   }
-  // Pyramide + Ruine (auf Flachstellen)
+  // Pyramid + ruin (on flat spots)
   const [oasis, pyramidSpot, ruinSpot] = ctx.flatSpots;
   if (pyramidSpot) {
     const geo = modelPyramid();
@@ -999,7 +999,7 @@ function buildDesert(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
     m.receiveShadow = true;
     add(m, geo, mat);
   }
-  // Oase: Wasser + Palmen
+  // Oasis: water + palms
   if (oasis) {
     const water = createWaterMesh(oasis.x, oasis.z, oasis.y + 0.25, oasis.radius * 0.8, pal.water);
     water.material.uniforms.uFogColor.value.setHex(pal.fogColor);
@@ -1021,7 +1021,7 @@ function buildDesert(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
     }
     add(instanced(geo, mat, ring), geo, mat);
   }
-  // Vereinzelte Palmen an der Strecke
+  // Scattered palms along the track
   {
     const geo = modelPalm();
     const mat = stdMat();
@@ -1032,12 +1032,12 @@ function buildDesert(ctx: DecoContext, placer: Placer, pal: ThemePalette, add: A
 }
 
 // ---------------------------------------------------------------------------
-// Schnee
+// Snow
 // ---------------------------------------------------------------------------
 
 function buildSnow(ctx: DecoContext, placer: Placer, _pal: ThemePalette, add: AddFn, _updaters: Updater[], colliders: ObstacleCollider[]): void {
   const rng = placer.rng;
-  // Tannen
+  // Firs
   for (let v = 0; v < 3; v++) {
     const geo = modelFir(rng);
     const mat = stdMat();
@@ -1046,25 +1046,25 @@ function buildSnow(ctx: DecoContext, placer: Placer, _pal: ThemePalette, add: Ad
     addNearColliders(near, colliders, 32, 0.55);
     add(instanced(geo, mat, near.concat(far)), geo, mat);
   }
-  // Schneemänner (dekorativ, abseits)
+  // Snowmen (decorative, off to the side)
   {
     const geo = modelSnowman();
     const mat = stdMat();
     add(instanced(geo, mat, placer.scatter(18, 6, 60, 0.8, 1.2, 8)), geo, mat);
   }
-  // Eisblöcke
+  // Ice blocks
   {
     const geo = modelIceBlock();
     const mat = stdMat({ transparent: true, opacity: 0.8, roughness: 0.2 });
     add(instanced(geo, mat, placer.scatter(40, 5, 90, 0.7, 1.8, 5)), geo, mat);
   }
-  // Felsen
+  // Rocks
   {
     const geo = modelRock(rng, 0x8a929c);
     const mat = stdMat();
     add(instanced(geo, mat, placer.scatter(60, 6, 200, 1, 4, 8)), geo, mat);
   }
-  // Hütten mit warmen Fenstern
+  // Huts with warm windows
   {
     const geo = modelHut();
     const mat = stdMat();
@@ -1075,14 +1075,14 @@ function buildSnow(ctx: DecoContext, placer: Placer, _pal: ThemePalette, add: Ad
 }
 
 // ---------------------------------------------------------------------------
-// Nacht / Stadt
+// Night / city
 // ---------------------------------------------------------------------------
 
 function buildNight(ctx: DecoContext, placer: Placer, _pal: ThemePalette, add: AddFn, updaters: Updater[], colliders: ObstacleCollider[]): void {
   const { sampler } = ctx;
   const neonMats: THREE.MeshBasicMaterial[] = [];
 
-  // Hochhäuser: 6 Varianten, Fenster-Emissive
+  // Skyscrapers: 6 variants, emissive windows
   const win = createWindowTextures(ctx.layout.seed, ctx.anisotropy);
   const roofMat = stdMat({ vertexColors: false, color: 0x161820, roughness: 0.9 });
   const variants: Array<[number, number, number, number]> = [
@@ -1117,12 +1117,12 @@ function buildNight(ctx: DecoContext, placer: Placer, _pal: ThemePalette, add: A
   }
   add(new THREE.Group(), roofMat, win.map, win.emissive);
 
-  // Straßenlaternen entlang der Strecke (+ wenige echte Punktlichter nahe Start)
+  // Street lamps along the track (+ a few real point lights near start)
   {
     const postGeo = modelLamp();
     const postMat = stdMat({ flatShading: false, metalness: 0.4, roughness: 0.5 });
     const spots = placer.alongTrack(26, 3.4, [-1, 1]);
-    // Laternenkopf zeigt zur Straße: Arm entlang lokal +Z → Yaw so drehen, dass +Z zur Straße zeigt
+    // Lamp head points toward the road: arm along local +Z -> rotate yaw so +Z points at the road
     for (const p of spots) {
       const s = sampler.sample(p.t, createTrackSample());
       const toRoad = Math.atan2(s.position.x - p.x, s.position.z - p.z);
@@ -1133,7 +1133,7 @@ function buildNight(ctx: DecoContext, placer: Placer, _pal: ThemePalette, add: A
     const headMat = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffd889, emissiveIntensity: 2.2, roughness: 0.4 });
     const heads = spots.map((p) => ({ ...p, x: p.x + Math.sin(p.yaw) * 2.1, z: p.z + Math.cos(p.yaw) * 2.1, y: p.y + 6.35 }));
     add(instanced(headGeo, headMat, heads, { castShadow: false, receiveShadow: false }), headGeo, headMat);
-    // Punktlichter: die 6 Laternen, die der Startlinie am nächsten sind
+    // Point lights: the 6 lamps closest to the start line
     const sorted = heads.slice().sort((a, b) => Math.min(a.t, 1 - a.t) - Math.min(b.t, 1 - b.t)).slice(0, 6);
     for (const p of sorted) {
       const light = new THREE.PointLight(0xffd889, 30, 40, 2);
@@ -1142,7 +1142,7 @@ function buildNight(ctx: DecoContext, placer: Placer, _pal: ThemePalette, add: A
     }
   }
 
-  // Neon-Schilder auf Masten nahe der Strecke
+  // Neon signs on poles near the track
   {
     const texts: Array<[string, number]> = [['KART', 0xff3d8e], ['RUSH', 0x00e5ff], ['NEON', 0xffe14d], ['DRIFT', 0x7c4dff], ['NIGHT', 0x00ff9d], ['TURBO', 0xff8a3d]];
     const poleGeo = colored(new THREE.CylinderGeometry(0.15, 0.2, 7, 6).translate(0, 3.5, 0), 0x2a2d38);
@@ -1163,13 +1163,13 @@ function buildNight(ctx: DecoContext, placer: Placer, _pal: ThemePalette, add: A
       const s = sampler.sample(p.t, createTrackSample());
       const sign = new THREE.Mesh(signGeo, mat);
       sign.position.set(p.x, p.y + 6.6, p.z);
-      // Schild quer zur Strecke – zu den ankommenden Fahrern gerichtet
+      // Sign across the track - facing the incoming drivers
       sign.rotation.y = Math.atan2(s.tangent.x, s.tangent.z) + Math.PI;
       add(sign, mat, tex);
     }
   }
 
-  // Werbebanner (Billboards)
+  // Ad banners (billboards)
   {
     const ads: Array<[string, number, number]> = [['KART RUSH', 0x111827, 0x00e5ff], ['TURBO OIL', 0x7f1d1d, 0xffe14d], ['NEON TIRES', 0x0f172a, 0xff3d8e], ['GO FAST', 0x052e16, 0x00ff9d]];
     const frameGeo = merge([box(0.3, 7, 0.3, 0x2a2d38, -4.2, 3.5, 0), box(0.3, 7, 0.3, 0x2a2d38, 4.2, 3.5, 0), box(9, 0.25, 0.4, 0x2a2d38, 0, 7.1, 0)]);
@@ -1187,7 +1187,7 @@ function buildNight(ctx: DecoContext, placer: Placer, _pal: ThemePalette, add: A
       board.position.set(p.x, p.y + 5.9, p.z);
       board.rotation.y = Math.atan2(s.tangent.x, s.tangent.z) + Math.PI;
       add(board, mat, tex);
-      // Rahmen mit dem Schild ausrichten
+      // Align the frame with the sign
       p.yaw = board.rotation.y;
     }
   }

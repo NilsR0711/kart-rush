@@ -1,7 +1,7 @@
 /**
- * Minimap auf Canvas: Strecke als dicker, abgerundeter Pfad mit Schein,
- * Ziellinie markiert, Karts als farbige Punkte (Spieler größer mit weißem Rand).
- * Die Strecke wird einmalig in einen Offscreen-Canvas gezeichnet.
+ * Canvas-based minimap: track as a thick, rounded path with a glow,
+ * a marked finish line, karts as colored dots (the player larger with a white ring).
+ * The track is drawn once into an offscreen canvas.
  */
 import type { HudData } from '../../core/types';
 import { el } from '../dom';
@@ -37,11 +37,11 @@ export class Minimap {
     this.trackLayer.width = this.canvas.width;
     this.trackLayer.height = this.canvas.height;
     const ctx = this.canvas.getContext('2d');
-    if (!ctx) throw new Error('Minimap: 2D-Kontext nicht verfügbar');
+    if (!ctx) throw new Error('Minimap: 2D context not available');
     this.ctx = ctx;
   }
 
-  /** Streckenpunkte (0..1) setzen – zeichnet die statische Ebene neu. */
+  /** Sets track points (0..1) – redraws the static layer. */
   setTrack(points: MinimapPoint[]): void {
     const ctx = this.trackLayer.getContext('2d');
     if (!ctx || points.length < 2) return;
@@ -59,7 +59,7 @@ export class Minimap {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // Schein
+    // Glow
     ctx.shadowColor = 'rgba(91, 209, 255, 0.9)';
     ctx.shadowBlur = 14;
     ctx.strokeStyle = 'rgba(91, 209, 255, 0.35)';
@@ -67,7 +67,7 @@ export class Minimap {
     ctx.stroke(path);
     ctx.shadowBlur = 0;
 
-    // Outline + Straße + Mittellinie
+    // Outline + road + center line
     ctx.strokeStyle = '#1c1640';
     ctx.lineWidth = 18;
     ctx.stroke(path);
@@ -80,7 +80,7 @@ export class Minimap {
     ctx.stroke(path);
     ctx.setLineDash([]);
 
-    // Ziellinie: kariertes Band senkrecht zur Fahrtrichtung am ersten Punkt
+    // Finish line: checkered band perpendicular to the driving direction at the first point
     const a = this.toCanvas(points[0]);
     const b = this.toCanvas(points[1]);
     const angle = Math.atan2(b.y - a.y, b.x - a.x);
@@ -104,7 +104,7 @@ export class Minimap {
     this.redraw();
   }
 
-  /** Kart-Marker aktualisieren – zeichnet nur, wenn sich etwas bewegt hat. */
+  /** Updates kart markers – only redraws if something moved. */
   update(karts: KartMarker[]): void {
     if (!this.hasTrack) return;
     if (!this.markersChanged(karts)) return;
@@ -129,7 +129,7 @@ export class Minimap {
     ctx.drawImage(this.trackLayer, 0, 0);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    // KI-Karts zuerst, Spieler zuletzt (liegt oben)
+    // AI karts first, player last (rendered on top)
     const sorted = [...this.lastKarts].sort((a, b) => Number(a.isPlayer) - Number(b.isPlayer));
     for (const k of sorted) {
       const { x, y } = this.toCanvas(k);

@@ -1,9 +1,9 @@
 /**
- * Deterministischer Zufall (mulberry32) plus glattes 1D-Rauschen
- * für KI-Persönlichkeiten.
+ * Deterministic randomness (mulberry32) plus smooth 1D noise
+ * for AI personalities.
  */
 
-/** Liefert eine Funktion, die reproduzierbare Zufallszahlen 0..1 erzeugt. */
+/** Returns a function that produces reproducible random numbers 0..1. */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -16,8 +16,8 @@ export function mulberry32(seed: number): () => number {
 }
 
 /**
- * Glattes, periodisches Werte-Rauschen im Bereich -1..1 (Perlin-artig):
- * kosinus-interpolierte Zufallswerte an ganzzahligen Stützstellen.
+ * Smooth, periodic value noise in the range -1..1 (Perlin-like):
+ * cosine-interpolated random values at integer grid points.
  */
 export class SmoothNoise {
   private readonly table: Float32Array;

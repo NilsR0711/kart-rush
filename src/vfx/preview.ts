@@ -1,12 +1,12 @@
 /**
- * VFX-Showcase (vfx-preview.html) – eigenständige Szene ohne Abhängigkeit zu
- * Physik/Track: alle 8 Kart-Modelle auf einem Drehteller, ein Mock-Kart fährt
- * im Kreis mit gefaktem Visual-State (Drift, Boost, Sprung, Off-Road) und alle
- * 3 Sekunden wird ein Spiel-Event ausgelöst.
+ * VFX showcase (vfx-preview.html) – standalone scene with no dependency on
+ * physics/track: all 8 kart models on a turntable, a mock kart drives
+ * in a circle with faked visual state (drift, boost, jump, off-road) and every
+ * 3 seconds a game event is triggered.
  *
- * Tasten: 1 Chase · 2 Intro · 3 Finish · T Drehteller-Ansicht · L Rückblick (halten)
- *         Q Qualität wechseln · Leertaste Event sofort auslösen
- * URL:    ?view=turntable  startet in der Drehteller-Ansicht
+ * Keys: 1 Chase · 2 Intro · 3 Finish · T Turntable view · L Look back (hold)
+ *       Q Cycle quality · Space Trigger event immediately
+ * URL:  ?view=turntable  starts in the turntable view
  */
 import * as THREE from 'three';
 import type { CharacterDef, HitKind, IKart, ItemType, KartInput, KartState, StartSlot, Track } from '../core/types';
@@ -20,7 +20,7 @@ import { PostFX, type PostFXQuality } from './PostFX';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // ---------------------------------------------------------------------------
-// Mock-Kart
+// Mock kart
 // ---------------------------------------------------------------------------
 
 function createState(character: CharacterDef, id: string, isPlayer: boolean): KartState {
@@ -63,7 +63,7 @@ function createState(character: CharacterDef, id: string, isPlayer: boolean): Ka
   };
 }
 
-/** Fährt im Kreis und spielt eine feste Choreografie aus Drift/Boost/Sprung ab */
+/** Drives in a circle and plays back a fixed choreography of drift/boost/jump */
 class MockKart implements IKart {
   readonly id: string;
   readonly state: KartState;
@@ -81,14 +81,14 @@ class MockKart implements IKart {
     this.state = createState(character, this.id, true);
   }
 
-  /** Choreografie-Update (ersetzt die Physik) */
+  /** Choreography update (replaces physics) */
   tick(dt: number): void {
     const s = this.state;
     const v = s.visual;
     this.time += dt;
     const cycle = this.time % 9;
 
-    // Drift-Phase 1.5..5.5 s, Boost bei 5.5 s, Tier steigt mit der Zeit
+    // Drift phase 1.5..5.5 s, boost at 5.5 s, tier rises over time
     const drifting = cycle > 1.5 && cycle < 5.5;
     if (drifting && !s.isDrifting) events.emit('kart:driftStart', { kartId: this.id, direction: -1 });
     if (!drifting && s.isDrifting) {
@@ -102,7 +102,7 @@ class MockKart implements IKart {
     s.driftTier = drifting ? (driftTime > 3.2 ? 3 : driftTime > 2.0 ? 2 : driftTime > 0.9 ? 1 : 0) : 0;
     s.driftCharge = drifting ? (driftTime % 1) : 0;
 
-    // Sprung alle 9 s bei cycle ≈ 7
+    // Jump every 9 s at cycle ≈ 7
     if (cycle > 7 && cycle < 7.05 && this.jumpTimer < 0) this.jumpTimer = 0;
     let airHeight = 0;
     if (this.jumpTimer >= 0) {
@@ -116,28 +116,28 @@ class MockKart implements IKart {
     }
     s.isGrounded = airHeight <= 0.01;
 
-    // Geschwindigkeit
+    // Speed
     const base = 24;
     const boostMul = s.boostTimer > 0 ? s.boostPower : 1;
     const stunMul = s.stunTimer > 0 ? 0.3 : 1;
     s.speed = base * boostMul * stunMul * (s.surface === 'offroad' ? 0.65 : 1);
     if (s.boostTimer > 0) s.boostTimer = Math.max(0, s.boostTimer - dt);
 
-    // Kreisbahn (gegen den Uhrzeigersinn → Linkskurve)
+    // Circular path (counter-clockwise → left turn)
     const omega = s.speed / this.radius;
     this.angle += omega * dt;
     const a = this.angle;
     s.position.set(Math.cos(a) * this.radius, airHeight, -Math.sin(a) * this.radius);
-    // Tangente
+    // Tangent
     s.forward.set(-Math.sin(a), 0, -Math.cos(a)).normalize();
-    // Beim Drift zeigt die Nase weiter nach innen als die Bewegungsrichtung
+    // While drifting, the nose points further inward than the direction of travel
     const slip = drifting ? 0.45 : 0;
     const yaw = Math.atan2(s.forward.x, s.forward.z) + slip;
     s.quaternion.setFromAxisAngle(this.yAxis, yaw);
     s.forward.set(Math.sin(yaw), 0, Math.cos(yaw));
     s.velocity.set(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(s.speed);
     s.steer = drifting ? -0.9 : -0.35;
-    // Off-Road-Sektor
+    // Off-road sector
     const sector = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     const newSurface = sector > 3.6 && sector < 4.6 ? 'offroad' : 'road';
     if (newSurface !== s.surface) {
@@ -145,7 +145,7 @@ class MockKart implements IKart {
       events.emit('kart:surface', { kartId: this.id, surface: newSurface });
     }
 
-    // Stun-Animationen
+    // Stun animations
     if (s.stunTimer > 0) {
       s.stunTimer = Math.max(0, s.stunTimer - dt);
       this.stunProgress += dt;
@@ -171,7 +171,7 @@ class MockKart implements IKart {
       v.scale += (1 - v.scale) * Math.min(1, dt * 6);
     }
 
-    // Visual-State
+    // Visual state
     const targetLean = (drifting ? -0.14 : -0.05) + (s.boostTimer > 0 ? 0 : 0);
     v.lean += (targetLean - v.lean) * Math.min(1, dt * 6);
     v.pitch += ((s.boostTimer > 0 ? -0.06 : 0) - v.pitch) * Math.min(1, dt * 5);
@@ -185,7 +185,7 @@ class MockKart implements IKart {
     s.raceTime += dt;
   }
 
-  // --- IKart (im Showcase nicht benötigt) ----------------------------------
+  // --- IKart (not needed in the showcase) ----------------------------------
   setInput(_input: KartInput): void {}
   update(_dt: number, _track: Track, _others: IKart[]): void {}
   applyHit(kind: HitKind): void {
@@ -215,7 +215,7 @@ class MockKart implements IKart {
 }
 
 // ---------------------------------------------------------------------------
-// Szene
+// Scene
 // ---------------------------------------------------------------------------
 
 function groundTexture(): THREE.CanvasTexture {
@@ -273,13 +273,13 @@ app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fd3ff);
 scene.fog = new THREE.Fog(0x9fdcff, 60, 220);
-// Environment-Map für Reflexionen (Chrom, Lack)
+// Environment map for reflections (chrome, paint)
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.3;
 pmrem.dispose();
 
-// Licht
+// Light
 const hemi = new THREE.HemisphereLight(0xcfe9ff, 0x5a7a3a, 0.9);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2dc, 2.4);
@@ -296,7 +296,7 @@ sun.shadow.bias = -0.0008;
 sun.shadow.normalBias = 0.02;
 scene.add(sun);
 
-// Boden + Straßenring
+// Ground + road ring
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 1 }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
@@ -306,13 +306,13 @@ road.rotation.x = -Math.PI / 2;
 road.position.y = 0.01;
 road.receiveShadow = true;
 scene.add(road);
-// Off-Road-Sektor (Sand) über der Straße
+// Off-road sector (sand) over the road
 const sand = new THREE.Mesh(new THREE.RingGeometry(12.5, 21.5, 24, 1, -4.6, 1.0), new THREE.MeshStandardMaterial({ color: 0xc9b380, roughness: 1 }));
 sand.rotation.x = -Math.PI / 2;
 sand.position.y = 0.02;
 sand.receiveShadow = true;
 scene.add(sand);
-// Randstreifen rot/weiß
+// Curb strip red/white
 const curbMat = [new THREE.MeshStandardMaterial({ color: 0xe53935 }), new THREE.MeshStandardMaterial({ color: 0xfafafa })];
 for (const r of [12.2, 21.8]) {
   for (let i = 0; i < 48; i++) {
@@ -324,7 +324,7 @@ for (const r of [12.2, 21.8]) {
   }
 }
 
-// Drehteller mit allen 8 Karts
+// Turntable with all 8 karts
 const turntable = new THREE.Group();
 turntable.position.set(0, 0, 0);
 scene.add(turntable);
@@ -343,7 +343,7 @@ const showcaseModels = CHARACTERS.map((ch, i) => {
   pedestal.castShadow = true;
   holder.add(pedestal);
   turntable.add(holder);
-  // Beispiel-Pose: Vorderräder leicht eingeschlagen
+  // Example pose: front wheels turned slightly
   model.steerPivots.l.rotation.y = 0.2;
   model.steerPivots.r.rotation.y = 0.2;
   model.steeringWheel.rotation.y = 0.5;
@@ -354,7 +354,7 @@ plate.position.y = 0.12;
 plate.receiveShadow = true;
 turntable.add(plate);
 
-// Mock-Kart + VFX
+// Mock kart + VFX
 const player = new MockKart(CHARACTERS[0]);
 scene.add(player.group);
 const playerModel = buildKartModel(player.state.character);
@@ -367,18 +367,18 @@ rig.setTarget(player);
 rig.setGroundQuery(() => 0);
 const postfx = new PostFX(renderer, scene, rig.camera);
 
-// Freie Kamera für den Drehteller
+// Free camera for the turntable
 const freeCam = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
 const viewParam = new URLSearchParams(location.search).get('view');
 let view: 'chase' | 'turntable' | 'closeup' = viewParam === 'turntable' ? 'turntable' : viewParam === 'closeup' ? 'closeup' : 'chase';
-/** Nahaufnahme: Index des Drehteller-Karts (URL ?kart=N) */
+/** Close-up: index of the turntable kart (URL ?kart=N) */
 const closeupIndex = Math.min(CHARACTERS.length - 1, Math.max(0, Number(new URLSearchParams(location.search).get('kart') ?? 0)));
 let lookBack = false;
 const qualities: PostFXQuality[] = ['high', 'medium', 'low'];
 let qualityIdx = 0;
 
 // ---------------------------------------------------------------------------
-// Events alle 3 s
+// Events every 3 s
 // ---------------------------------------------------------------------------
 
 const eventScript: Array<{ name: string; fire: () => void }> = [
@@ -396,7 +396,7 @@ const eventScript: Array<{ name: string; fire: () => void }> = [
   { name: 'race:finish', fire: () => events.emit('race:finish', { kartId: player.id, position: 1, time: 95.3, isPlayer: true }) },
   { name: 'respawn-blink', fire: () => player.setInvincible(1.5) },
 ];
-/** URL ?first=<Event-Name-Präfix> startet die Event-Reihe bei diesem Event */
+/** URL ?first=<event name prefix> starts the event sequence at this event */
 const firstParam = new URLSearchParams(location.search).get('first');
 let eventIdx = Math.max(0, firstParam ? eventScript.findIndex((e) => e.name.startsWith(firstParam)) : 0);
 let eventTimer = 2;
@@ -446,7 +446,7 @@ let fpsAcc = 0;
 let fpsFrames = 0;
 let fps = 0;
 
-/** rAF pausiert in versteckten Tabs – dann per Timer weiterlaufen (Showcase/Screenshots) */
+/** rAF pauses in hidden tabs – then keep running via timer (showcase/screenshots) */
 function scheduleFrame(): void {
   if (document.hidden) window.setTimeout(safeFrame, 16);
   else requestAnimationFrame(safeFrame);
@@ -457,7 +457,7 @@ function frame(): void {
   tickFrame(Math.min(0.05, clock.getDelta()), true);
 }
 
-/** Ein Simulations-Schritt; `render=false` überspringt das Rendern (für Test-Automation) */
+/** One simulation step; `render=false` skips rendering (for test automation) */
 function tickFrame(dt: number, render: boolean): void {
   elapsed += dt;
 
@@ -486,7 +486,7 @@ function tickFrame(dt: number, render: boolean): void {
     freeCam.lookAt(0, 1.0, 0);
     cam = freeCam;
   } else if (view === 'closeup') {
-    // Kamera kreist eng um ein Drehteller-Kart
+    // Camera circles tightly around a turntable kart
     turntable.rotation.y = 0;
     const holder = showcaseModels[closeupIndex].root.parent!;
     const a = elapsed * 0.4 + Math.PI * 0.25;
@@ -513,15 +513,15 @@ function tickFrame(dt: number, render: boolean): void {
   const s = player.state;
   hud.textContent =
     `Kart Rush – VFX Preview\n` +
-    `FPS ${fps}   Partikel ${particles.aliveCount}   Qualität ${qualities[qualityIdx]}\n` +
-    `Kamera ${view === 'turntable' ? 'Drehteller' : view === 'closeup' ? 'Nahaufnahme' : rig.currentMode}   Speed ${s.speed.toFixed(0)} m/s\n` +
+    `FPS ${fps}   Particles ${particles.aliveCount}   Quality ${qualities[qualityIdx]}\n` +
+    `Camera ${view === 'turntable' ? 'Turntable' : view === 'closeup' ? 'Close-up' : rig.currentMode}   Speed ${s.speed.toFixed(0)} m/s\n` +
     `Drift ${s.isDrifting ? `Tier ${s.driftTier}` : '–'}   Boost ${s.boostTimer > 0 ? s.boostTimer.toFixed(1) + 's' : '–'}   Surface ${s.surface}\n` +
-    `Stun ${s.stunKind ?? '–'}   Stern ${s.invincibleTimer > 0 ? s.invincibleTimer.toFixed(1) + 's' : '–'}\n` +
-    `Letztes Event: ${lastEvent}   (nächstes in ${eventTimer.toFixed(1)}s)\n` +
-    `[1] Chase [2] Intro [3] Finish [T] Drehteller [C] Nahaufnahme [L] Rückblick [Q] Qualität [Space] Event`;
+    `Stun ${s.stunKind ?? '–'}   Star ${s.invincibleTimer > 0 ? s.invincibleTimer.toFixed(1) + 's' : '–'}\n` +
+    `Last event: ${lastEvent}   (next in ${eventTimer.toFixed(1)}s)\n` +
+    `[1] Chase [2] Intro [3] Finish [T] Turntable [C] Close-up [L] Look back [Q] Quality [Space] Event`;
 }
 
-/** Test-Hook: Simulation um `seconds` vorspulen (ohne Rendern), dann einmal rendern */
+/** Test hook: fast-forward the simulation by `seconds` (without rendering), then render once */
 declare global {
   interface Window {
     __vfxAdvance?: (seconds: number) => void;
@@ -538,8 +538,8 @@ function safeFrame(): void {
   try {
     frame();
   } catch (err) {
-    console.error('[VFX Preview] Fehler im Frame:', err);
-    hud.textContent = `FEHLER: ${err instanceof Error ? err.stack ?? err.message : String(err)}`;
+    console.error('[VFX Preview] Error in frame:', err);
+    hud.textContent = `ERROR: ${err instanceof Error ? err.stack ?? err.message : String(err)}`;
   }
 }
 scheduleFrame();

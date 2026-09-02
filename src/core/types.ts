@@ -1,35 +1,35 @@
 /**
- * Gemeinsame Verträge (Contracts) zwischen allen Subsystemen.
- * Diese Datei ist die "Single Source of Truth" für Schnittstellen.
- * Änderungen hier nur mit Bedacht – alle Module hängen davon ab.
+ * Shared contracts between all subsystems.
+ * This file is the "single source of truth" for interfaces.
+ * Change with care – all modules depend on it.
  */
 import * as THREE from 'three';
 
 // ---------------------------------------------------------------------------
-// Charaktere & Karts
+// Characters & Karts
 // ---------------------------------------------------------------------------
 
 export interface CharacterStats {
-  /** 0..1 – maximale Geschwindigkeit */
+  /** 0..1 – maximum speed */
   speed: number;
-  /** 0..1 – Beschleunigung */
+  /** 0..1 – acceleration */
   accel: number;
-  /** 0..1 – Lenkverhalten / Drift-Fähigkeit */
+  /** 0..1 – steering behavior / drift capability */
   handling: number;
-  /** 0..1 – Masse (Stoßverhalten, Off-Road-Toleranz) */
+  /** 0..1 – mass (collision behavior, off-road tolerance) */
   weight: number;
 }
 
 export interface CharacterDef {
   id: string;
   name: string;
-  /** Hauptfarbe (Kart-Karosserie) */
+  /** Main color (kart body) */
   color: number;
-  /** Akzentfarbe (Details, Helm, Mütze) */
+  /** Accent color (details, helmet, cap) */
   accent: number;
-  /** Hautfarbe / Körperfarbe der Figur */
+  /** Skin / body color of the character */
   skin: number;
-  /** Kurze Beschreibung für den Auswahl-Bildschirm */
+  /** Short description for the selection screen */
   tagline: string;
   stats: CharacterStats;
 }
@@ -49,17 +49,17 @@ export type ItemType =
 export type HitKind = 'spin' | 'flip' | 'squash' | 'explode';
 
 export interface KartInput {
-  /** -1..1 (rückwärts .. vorwärts) */
+  /** -1..1 (backward .. forward) */
   throttle: number;
-  /** -1..1 (links .. rechts) */
+  /** -1..1 (left .. right) */
   steer: number;
-  /** Drift/Hop-Taste gehalten */
+  /** Drift/hop button held */
   drift: boolean;
-  /** Item-Einsatz (Flanke: nur true im Frame des Drückens) */
+  /** Item use (edge-triggered: true only on the frame it's pressed) */
   useItem: boolean;
-  /** Item nach hinten werfen (mit useItem kombiniert) */
+  /** Throw item backward (combined with useItem) */
   itemBackward: boolean;
-  /** Rückblick-Kamera */
+  /** Rear-view camera */
   lookBack: boolean;
 }
 
@@ -80,45 +80,45 @@ export interface KartState {
   position: THREE.Vector3;
   quaternion: THREE.Quaternion;
   velocity: THREE.Vector3;
-  /** Vorzeichenbehaftete Geschwindigkeit in Fahrtrichtung (m/s) */
+  /** Signed speed in the direction of travel (m/s) */
   speed: number;
-  /** Aktueller Lenkwinkel -1..1 */
+  /** Current steering angle -1..1 */
   steer: number;
-  /** Vorwärts-Richtung (Weltkoordinaten, normalisiert) */
+  /** Forward direction (world coordinates, normalized) */
   forward: THREE.Vector3;
 
   isGrounded: boolean;
   surface: SurfaceType;
 
   isDrifting: boolean;
-  /** -1 links, 1 rechts, 0 kein Drift */
+  /** -1 left, 1 right, 0 no drift */
   driftDirection: number;
-  /** 0..1 Ladezustand des Mini-Turbos innerhalb der aktuellen Stufe */
+  /** 0..1 charge state of the mini-turbo within the current tier */
   driftCharge: number;
-  /** 0 = keine, 1 = blau, 2 = orange, 3 = lila */
+  /** 0 = none, 1 = blue, 2 = orange, 3 = purple */
   driftTier: number;
-  /** Verbleibende Boost-Dauer in Sekunden (0 = kein Boost) */
+  /** Remaining boost duration in seconds (0 = no boost) */
   boostTimer: number;
-  /** Boost-Stärke-Multiplikator (1 = keiner) */
+  /** Boost strength multiplier (1 = none) */
   boostPower: number;
 
-  /** Aktuelle Runde (1-basiert) */
+  /** Current lap (1-based) */
   lap: number;
-  /** Index des zuletzt passierten Checkpoints */
+  /** Index of the last checkpoint passed */
   checkpointIndex: number;
-  /** Streckenfortschritt 0..1 entlang der Mittellinie */
+  /** Track progress 0..1 along the center line */
   trackT: number;
-  /** Gesamt-Fortschritt = (lap - 1) + trackT, für Positionsberechnung */
+  /** Total progress = (lap - 1) + trackT, used for position calculation */
   totalProgress: number;
-  /** Rennposition 1-basiert */
+  /** Race position, 1-based */
   racePosition: number;
-  /** Fährt in die falsche Richtung */
+  /** Driving the wrong way */
   wrongWay: boolean;
 
   item: ItemType | null;
-  /** Anzahl verbleibender Item-Ladungen (z. B. Triple-Pilz) */
+  /** Number of remaining item charges (e.g. triple mushroom) */
   itemCount: number;
-  /** Item-Roulette läuft noch */
+  /** Item roulette is still running */
   itemRolling: boolean;
 
   stunTimer: number;
@@ -128,43 +128,43 @@ export interface KartState {
 
   finished: boolean;
   finishTime: number;
-  /** Rennzeit in Sekunden seit Start */
+  /** Race time in seconds since start */
   raceTime: number;
   lapTimes: number[];
 
-  /** Sekundär-Animation, von der Physik befüllt, von VFX gelesen */
+  /** Secondary animation, populated by physics, read by VFX */
   visual: KartVisualState;
 }
 
 export interface KartVisualState {
-  /** Seitliche Neigung der Karosserie in Radiant (positiv = nach rechts) */
+  /** Lateral lean of the body in radians (positive = to the right) */
   lean: number;
-  /** Nick-Winkel (Beschleunigen/Bremsen) in Radiant */
+  /** Pitch angle (accelerating/braking) in radians */
   pitch: number;
-  /** Lenkwinkel der Vorderräder in Radiant */
+  /** Steering angle of the front wheels in radians */
   steerAngle: number;
-  /** Akkumulierte Radrotation in Radiant */
+  /** Accumulated wheel rotation in radians */
   wheelSpin: number;
-  /** Höhe des Hops über dem Boden (nur visuell) */
+  /** Height of the hop above the ground (visual only) */
   hopHeight: number;
-  /** Drehwinkel um Y bei Spin-Treffer (Radiant, 0 wenn nicht getroffen) */
+  /** Rotation angle around Y on spin hit (radians, 0 if not hit) */
   spinAngle: number;
-  /** Überschlag-Winkel um X bei Flip-Treffer */
+  /** Rollover angle around X on flip hit */
   flipAngle: number;
-  /** Vertikale Skalierung 0..1 (Squash) */
+  /** Vertical scale 0..1 (squash) */
   squash: number;
-  /** Gesamtskalierung (Shrink durch Blitz) */
+  /** Overall scale (shrink from lightning) */
   scale: number;
 }
 
 /**
- * Öffentliche Kart-Schnittstelle – wird von Items, KI, VFX, UI genutzt.
- * Die konkrete Implementierung liegt in src/kart/Kart.ts.
+ * Public kart interface – used by items, AI, VFX, UI.
+ * The concrete implementation lives in src/kart/Kart.ts.
  */
 export interface IKart {
   readonly id: string;
   readonly state: KartState;
-  /** Wird von der Physik positioniert (position + quaternion). Das Kart-Modell wird als Kind angehängt. */
+  /** Positioned by physics (position + quaternion). The kart model is attached as a child. */
   readonly group: THREE.Group;
   setInput(input: KartInput): void;
   update(dt: number, track: Track, others: IKart[]): void;
@@ -172,18 +172,18 @@ export interface IKart {
   applyBoost(power: number, duration: number, source: 'drift' | 'mushroom' | 'pad' | 'star' | 'start'): void;
   setInvincible(duration: number): void;
   setShrunk(duration: number): void;
-  /** Startet die Item-Roulette (state.itemRolling = true); ItemSystem ruft danach giveItem(). */
+  /** Starts the item roulette (state.itemRolling = true); ItemSystem then calls giveItem(). */
   startItemRoll(): void;
   giveItem(item: ItemType, count?: number): void;
   clearItem(): void;
-  /** Kart auf Start-Slot setzen und Zustand zurücksetzen */
+  /** Places the kart on a start slot and resets its state */
   reset(slot: StartSlot, lap?: number): void;
   respawn(track: Track): void;
   dispose(): void;
 }
 
 // ---------------------------------------------------------------------------
-// Strecke
+// Track
 // ---------------------------------------------------------------------------
 
 export type TrackTheme = 'meadow' | 'desert' | 'snow' | 'night';
@@ -193,36 +193,36 @@ export interface TrackDef {
   name: string;
   theme: TrackTheme;
   laps: number;
-  /** Kurzbeschreibung für die Auswahl */
+  /** Short description for selection */
   description: string;
 }
 
 export interface TrackSample {
   position: THREE.Vector3;
-  /** Fahrtrichtung entlang der Strecke (normalisiert) */
+  /** Direction of travel along the track (normalized) */
   tangent: THREE.Vector3;
-  /** Oberflächen-Normale (meist +Y) */
+  /** Surface normal (mostly +Y) */
   normal: THREE.Vector3;
-  /** Rechts-Vektor (tangent × normal) */
+  /** Right vector (tangent × normal) */
   right: THREE.Vector3;
-  /** Halbe Straßenbreite an dieser Stelle */
+  /** Half road width at this point */
   halfWidth: number;
   /** Parameter 0..1 */
   t: number;
 }
 
 export interface TrackQuery {
-  /** Parameter 0..1 des nächstgelegenen Punkts */
+  /** Parameter 0..1 of the closest point */
   t: number;
-  /** Abstand zur Mittellinie (horizontal) */
+  /** Distance to the center line (horizontal) */
   distance: number;
-  /** Vorzeichenbehafteter seitlicher Versatz (negativ = links) */
+  /** Signed lateral offset (negative = left) */
   lateral: number;
   sample: TrackSample;
 }
 
 export interface SurfaceInfo {
-  /** Bodenhöhe (Y) an der Position */
+  /** Ground height (Y) at the position */
   height: number;
   type: SurfaceType;
   normal: THREE.Vector3;
@@ -248,21 +248,21 @@ export interface ObstacleCollider {
 }
 
 export interface MinimapData {
-  /** Mittellinie als normalisierte 2D-Punkte (0..1, x/z) */
+  /** Center line as normalized 2D points (0..1, x/z) */
   points: THREE.Vector2[];
-  /** Weltkoordinaten-Grenzen (minX, minZ, maxX, maxZ) */
+  /** World coordinate bounds (minX, minZ, maxX, maxZ) */
   bounds: { minX: number; minZ: number; maxX: number; maxZ: number };
-  /** Welt-XZ → Minimap-Koordinaten 0..1 */
+  /** World XZ → minimap coordinates 0..1 */
   toMinimap(worldX: number, worldZ: number): THREE.Vector2;
 }
 
 export interface Track {
   def: TrackDef;
-  /** Wird der Szene hinzugefügt (Straße, Umgebung, Deko) */
+  /** Added to the scene (road, environment, decoration) */
   group: THREE.Group;
-  /** Mittellinie */
+  /** Center line */
   curve: THREE.CatmullRomCurve3;
-  /** Gesamtlänge in Metern */
+  /** Total length in meters */
   length: number;
 
   sample(t: number): TrackSample;
@@ -270,20 +270,20 @@ export interface Track {
   surfaceAt(position: THREE.Vector3): SurfaceInfo;
 
   startSlots: StartSlot[];
-  /** Checkpoint-t-Werte (aufsteigend, erster = Ziellinie bei ~0) */
+  /** Checkpoint t-values (ascending, first = finish line at ~0) */
   checkpoints: number[];
   itemBoxSpawns: THREE.Vector3[];
   boostPads: BoostPad[];
   obstacles: ObstacleCollider[];
   minimap: MinimapData;
 
-  /** Für animierte Deko (Wasser, Fahnen, Publikum) */
+  /** For animated decoration (water, flags, crowd) */
   update(dt: number, elapsed: number): void;
   dispose(): void;
 }
 
 // ---------------------------------------------------------------------------
-// Spielzustand
+// Game state
 // ---------------------------------------------------------------------------
 
 export type GamePhase =
@@ -321,12 +321,12 @@ export interface HudData {
   driftTier: number;
   boostActive: boolean;
   wrongWay: boolean;
-  /** Minimap-Marker: 0..1 Koordinaten je Kart */
+  /** Minimap markers: 0..1 coordinates per kart */
   minimapKarts: Array<{ x: number; y: number; color: number; isPlayer: boolean }>;
 }
 
 // ---------------------------------------------------------------------------
-// Events (typisiert) – siehe core/events.ts
+// Events (typed) – see core/events.ts
 // ---------------------------------------------------------------------------
 
 export interface GameEvents {

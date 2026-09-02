@@ -1,10 +1,10 @@
 /**
- * Item-Roulette: Gewichtungstabelle (Rubber-Banding wie in Mario Kart)
- * und deutsche Anzeigenamen der Items.
+ * Item roulette: weight table (rubber-banding like in Mario Kart)
+ * and display names for the items.
  */
 import type { ItemType } from '../core/types';
 
-/** Deutsche Namen für HUD / Roulette. */
+/** Display names for the HUD / roulette. */
 export const ITEM_LABELS: Record<ItemType, string> = {
   banana: 'Banana',
   greenShell: 'Green Shell',
@@ -16,7 +16,7 @@ export const ITEM_LABELS: Record<ItemType, string> = {
   bobomb: 'Bob-omb',
 };
 
-/** Alle Item-Typen in fester Reihenfolge (z. B. für die Roulette-Anzeige). */
+/** All item types in a fixed order (e.g. for the roulette display). */
 export const ALL_ITEMS: readonly ItemType[] = [
   'banana',
   'greenShell',
@@ -29,9 +29,9 @@ export const ALL_ITEMS: readonly ItemType[] = [
 ];
 
 /**
- * Eine Zeile der Gewichtungstabelle. `maxRank` ist die normierte Rennposition
- * (0 = Erster, 1 = Letzter), bis zu der diese Zeile gilt. Die Zeilen sind
- * aufsteigend sortiert; die erste passende Zeile wird verwendet.
+ * A row of the weight table. `maxRank` is the normalized race position
+ * (0 = first, 1 = last) up to which this row applies. Rows are sorted
+ * in ascending order; the first matching row is used.
  */
 export interface ItemWeightRow {
   maxRank: number;
@@ -39,11 +39,11 @@ export interface ItemWeightRow {
 }
 
 /**
- * Gewichtung nach Rennposition:
- *  - Spitze:      defensiv (Banane, Grüner Panzer), selten Pilz
- *  - vorderes Mittelfeld: Roter Panzer, Pilz, Bob-omb
- *  - hinteres Mittelfeld: Roter Panzer, Triple-Pilz, Bob-omb, gelegentlich Stern
- *  - Schlusslicht: Triple-Pilz, Stern, Blitz
+ * Weighting by race position:
+ *  - Lead:            defensive (banana, green shell), rarely mushroom
+ *  - Upper midfield:   red shell, mushroom, bob-omb
+ *  - Lower midfield:   red shell, triple mushroom, bob-omb, occasionally star
+ *  - Last place:       triple mushroom, star, lightning
  */
 export const ITEM_WEIGHT_TABLE: readonly ItemWeightRow[] = [
   {
@@ -68,14 +68,14 @@ export const ITEM_WEIGHT_TABLE: readonly ItemWeightRow[] = [
   },
 ];
 
-/** Normierte Position 0..1 (0 = Erster, 1 = Letzter). */
+/** Normalized position 0..1 (0 = first, 1 = last). */
 export function normalizedRank(racePosition: number, kartCount: number): number {
   if (kartCount <= 1) return 0;
   const pos = Math.min(Math.max(racePosition, 1), kartCount);
   return (pos - 1) / (kartCount - 1);
 }
 
-/** Liefert die passende Tabellenzeile zur normierten Position. */
+/** Returns the matching table row for the normalized position. */
 export function weightsForRank(rank: number): Record<ItemType, number> {
   for (const row of ITEM_WEIGHT_TABLE) {
     if (rank <= row.maxRank + 1e-6) return row.weights;
@@ -84,10 +84,10 @@ export function weightsForRank(rank: number): Record<ItemType, number> {
 }
 
 /**
- * Würfelt ein Item anhand der Rennposition.
- * @param racePosition 1-basierte Position
- * @param kartCount    Anzahl Karts im Rennen
- * @param random       Zufallsfunktion 0..1 (z. B. Math.random oder seeded)
+ * Rolls an item based on the race position.
+ * @param racePosition 1-based position
+ * @param kartCount    Number of karts in the race
+ * @param random       Random function 0..1 (e.g. Math.random or seeded)
  */
 export function rollItem(racePosition: number, kartCount: number, random: () => number = Math.random): ItemType {
   const weights = weightsForRank(normalizedRank(racePosition, kartCount));
@@ -101,7 +101,7 @@ export function rollItem(racePosition: number, kartCount: number, random: () => 
   return ALL_ITEMS[0];
 }
 
-/** Anzahl Ladungen, die ein Item beim Erhalt bekommt. */
+/** Number of charges an item receives when picked up. */
 export function chargesForItem(item: ItemType): number {
   return item === 'tripleMushroom' ? 3 : 1;
 }

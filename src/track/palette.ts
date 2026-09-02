@@ -1,53 +1,53 @@
 /**
- * Farb- und Stimmungspaletten je Streckenthema.
- * Zentral gepflegt, damit Terrain, Himmel, Licht, Straße und Deko stimmig bleiben.
+ * Color and mood palettes per track theme.
+ * Maintained centrally so terrain, sky, lighting, road, and decorations stay consistent.
  */
 import type { TrackTheme } from '../core/types';
 
 export interface ThemePalette {
-  /** Himmel: Zenit, Horizont, Boden (unter dem Horizont) */
+  /** Sky: zenith, horizon, ground (below the horizon) */
   skyTop: number;
   skyHorizon: number;
   skyBottom: number;
-  /** Sonnen-/Mondscheibe */
+  /** Sun/moon disc */
   sunColor: number;
-  /** Sonnenrichtung (wird normalisiert) */
+  /** Sun direction (gets normalized) */
   sunDir: [number, number, number];
   sunIntensity: number;
-  /** Scheinbare Größe der Sonnenscheibe (0..1, größer = größer) */
+  /** Apparent size of the sun disc (0..1, larger = bigger) */
   sunSize: number;
-  /** Sterne sichtbar (Nacht) */
+  /** Stars visible (night) */
   stars: boolean;
-  /** Hemisphärenlicht (Himmel/Boden) und Umgebungslicht */
+  /** Hemisphere light (sky/ground) and ambient light */
   hemiSky: number;
   hemiGround: number;
   hemiIntensity: number;
   ambient: number;
   ambientIntensity: number;
-  /** Nebelfarbe und -distanzen */
+  /** Fog color and distances */
   fogColor: number;
   fogNear: number;
   fogFar: number;
-  /** Asphalt-Grundton */
+  /** Base asphalt tone */
   asphalt: number;
   asphaltLight: number;
   laneLine: number;
   edgeLine: number;
-  /** Randstein-Farben */
+  /** Curb colors */
   curbA: number;
   curbB: number;
-  /** Banden */
+  /** Barriers */
   barrier: number;
   barrierAccent: number;
   barrierEmissive: number;
-  /** Terrain-Grundfarben (nah an der Straße / Fläche / Variation / weit entfernt) */
+  /** Base terrain colors (near the road / flat area / variation / far away) */
   groundShoulder: number;
   groundA: number;
   groundB: number;
   groundFar: number;
-  /** Wasserfarbe (falls Wasserfläche vorhanden) */
+  /** Water color (if a water surface is present) */
   water: number;
-  /** Höhen-Amplitude des Terrains (Meter) */
+  /** Height amplitude of the terrain (meters) */
   terrainAmplitude: number;
 }
 

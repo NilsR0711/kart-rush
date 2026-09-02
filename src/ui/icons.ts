@@ -1,11 +1,11 @@
 /**
- * Inline-SVG-Icons für Items, Karts, Streckenszenen und UI-Symbole.
- * Alle Grafiken sind handgezeichnet (keine externen Assets).
+ * Inline SVG icons for items, karts, track scenes and UI symbols.
+ * All graphics are hand-drawn (no external assets).
  */
 import type { ItemType, TrackTheme } from '../core/types';
 import { hexColor, shade } from './format';
 
-/** Feste Reihenfolge der Items – wird u. a. für die Roulette-Animation genutzt. */
+/** Fixed order of the items – used among other things for the roulette animation. */
 export const ITEM_ORDER: readonly ItemType[] = [
   'banana',
   'greenShell',
@@ -17,7 +17,7 @@ export const ITEM_ORDER: readonly ItemType[] = [
   'bobomb',
 ] as const;
 
-/** Deutsche Anzeigenamen der Items */
+/** Display names for the items */
 export const ITEM_NAMES: Readonly<Record<ItemType, string>> = {
   banana: 'Banana',
   greenShell: 'Green Shell',
@@ -56,7 +56,7 @@ function shell(color: string, dark: string): string {
   `);
 }
 
-/** Icon-Markup für einen Item-Typ (64×64 ViewBox). */
+/** Icon markup for an item type (64x64 viewBox). */
 export function itemIcon(type: ItemType): string {
   switch (type) {
     case 'banana':
@@ -102,7 +102,7 @@ export function itemIcon(type: ItemType): string {
   }
 }
 
-/** Kleines Seitenansicht-Kart in Charakterfarben (Auswahl-Karten). */
+/** Small side-view kart in character colors (selection cards). */
 export function kartIcon(color: number, accent: number, skin: number): string {
   const body = hexColor(color);
   const bodyDark = shade(color, -0.3);
@@ -125,7 +125,7 @@ export function kartIcon(color: number, accent: number, skin: number): string {
   </svg>`;
 }
 
-/** Kleine Landschaftsszene je Strecken-Thema (für die Streckenauswahl). */
+/** Small landscape scene per track theme (for track selection). */
 export function trackScene(theme: TrackTheme): string {
   const open = `<svg viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true">`;
   const close = `</svg>`;
@@ -187,7 +187,7 @@ export function trackScene(theme: TrackTheme): string {
   }
 }
 
-/** Zahnrad-/Reifen-Symbol für den Ladebildschirm */
+/** Gear/tire symbol for the loading screen */
 export const WHEEL_ICON = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <circle cx="32" cy="32" r="28" fill="#2b2b3d" stroke="${OUTLINE}" stroke-width="3"/>
   <circle cx="32" cy="32" r="14" fill="#c9c9d6" stroke="${OUTLINE}" stroke-width="3"/>
@@ -198,13 +198,13 @@ export const WHEEL_ICON = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/200
   <circle cx="32" cy="32" r="5" fill="#ffd23f" stroke="${OUTLINE}" stroke-width="2"/>
 </svg>`;
 
-/** Pfeil für „Falsche Richtung“ */
+/** Arrow for "Wrong way" */
 export const TURN_ICON = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <path d="M 46 14 A 18 18 0 1 0 50 40" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
   <path d="M 36 8 L 52 16 L 40 28 Z" fill="#fff"/>
 </svg>`;
 
-/** Kleines Flaggen-Symbol (Ziel) */
+/** Small flag symbol (finish) */
 export const FLAG_ICON = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <rect x="10" y="6" width="5" height="54" rx="2" fill="#fff"/>
   <g>

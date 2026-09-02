@@ -1,9 +1,9 @@
 /**
- * RaceTracker – Positionsberechnung, Rundenzählung, Zieleinlauf.
+ * RaceTracker – position calculation, lap counting, race finish.
  *
- * Liest ausschließlich `kart.state` und emittiert race:lap / race:finish / race:allFinished.
- * Nach dem Zieleinlauf des Spielers werden KI-Karts nach einem Timeout mit
- * geschätzten Zeiten gewertet, damit das Ergebnis nicht auf sich warten lässt.
+ * Reads only `kart.state` and emits race:lap / race:finish / race:allFinished.
+ * After the player crosses the finish line, AI karts are scored with
+ * estimated times after a timeout so the result isn't kept waiting.
  */
 import * as THREE from 'three';
 import { events } from '../core/events';
@@ -12,12 +12,12 @@ import { Kart } from './Kart';
 import { PHYSICS } from '../core/constants';
 import { clamp } from './KartPhysics';
 
-/** Sekunden nach dem Zieleinlauf des Spielers, bis die restlichen Karts geschätzt werden. */
+/** Seconds after the player's finish until the remaining karts are estimated. */
 const AI_FINISH_TIMEOUT = 8;
 
 interface KartRecord {
   kart: IKart;
-  /** Höchste bisher gemeldete Runde (verhindert Doppel-Events beim Zurücksetzen) */
+  /** Highest lap reported so far (prevents duplicate events on reset) */
   reportedLap: number;
 }
 
@@ -38,7 +38,7 @@ export class RaceTracker {
     this.sorted = karts.slice();
   }
 
-  /** Rennen komplett beendet (race:allFinished wurde gefeuert)? */
+  /** Has the race fully finished (race:allFinished has fired)? */
   get isFinished(): boolean {
     return this.allFinished;
   }
@@ -48,7 +48,7 @@ export class RaceTracker {
     if (!(dt > 0)) dt = 0;
     this.elapsed += dt;
 
-    // Runden & Zieleinlauf
+    // Laps & finish
     for (const rec of this.records) {
       const s = rec.kart.state;
       if (s.finished) continue;
@@ -63,7 +63,7 @@ export class RaceTracker {
       }
     }
 
-    // Timeout nach Spieler-Zieleinlauf → KI schätzen
+    // Timeout after player finishes → estimate AI
     if (this.playerFinishedAt >= 0 && this.elapsed - this.playerFinishedAt >= AI_FINISH_TIMEOUT) {
       this.estimateRemaining();
     }
@@ -76,7 +76,7 @@ export class RaceTracker {
     }
   }
 
-  /** Karts nach aktueller Rennposition (1 = erster). */
+  /** Karts by current race position (1 = first). */
   getKartsByPosition(): IKart[] {
     return this.sorted;
   }
@@ -112,11 +112,11 @@ export class RaceTracker {
     events.emit('race:finish', { kartId: s.id, position: s.racePosition, time, isPlayer: s.isPlayer });
   }
 
-  /** Noch fahrende Karts anhand Restdistanz und Tempo mit einer geschätzten Zeit werten. */
+  /** Score still-racing karts with an estimated time based on remaining distance and pace. */
   private estimateRemaining(): void {
     const pending = this.records.filter((r) => !r.kart.state.finished);
     if (pending.length === 0) return;
-    // In Fortschritts-Reihenfolge werten, damit die Platzierung konsistent bleibt
+    // Score in progress order so placement stays consistent
     pending.sort((a, b) => b.kart.state.totalProgress - a.kart.state.totalProgress);
     for (const rec of pending) {
       const s = rec.kart.state;
@@ -151,15 +151,15 @@ const _toTarget = new THREE.Vector3();
 const _autoInput: KartInput = { throttle: 0, steer: 0, drift: false, useItem: false, itemBackward: false, lookBack: false };
 
 /**
- * Einfacher Autopilot: folgt der Mittellinie mit Lookahead.
- * Gedacht für das Spieler-Kart nach dem Zieleinlauf (oder als Fallback).
- * Das Ergebnisobjekt wird wiederverwendet – bei Bedarf kopieren.
+ * Simple autopilot: follows the center line with lookahead.
+ * Meant for the player's kart after finishing (or as a fallback).
+ * The result object is reused – copy it if needed.
  */
 export function getAutopilotInput(kart: IKart, track: Track): KartInput {
   const s = kart.state;
   const length = Math.max(1, track.length);
   const speed = Math.max(0, s.speed);
-  // Lookahead wächst mit Tempo: 10 m + 0.45 s Fahrtweg
+  // Lookahead grows with speed: 10 m + 0.45 s of travel
   const lookAhead = 10 + speed * 0.45;
   const t = (s.trackT + lookAhead / length) % 1;
   const sample = track.sample(t);
@@ -170,17 +170,17 @@ export function getAutopilotInput(kart: IKart, track: Track): KartInput {
   let steer = 0;
   if (dist > 1e-3) {
     _toTarget.multiplyScalar(1 / dist);
-    // Rechts-Vektor des Karts: (-fz, 0, fx)
+    // Kart's right vector: (-fz, 0, fx)
     const rx = -s.forward.z;
     const rz = s.forward.x;
     const side = _toTarget.x * rx + _toTarget.z * rz;
     const ahead = _toTarget.x * s.forward.x + _toTarget.z * s.forward.z;
     steer = clamp(side * 2.6, -1, 1);
-    // Ziel liegt hinter uns → voll einschlagen
+    // Target is behind us → steer fully
     if (ahead < 0) steer = side >= 0 ? 1 : -1;
   }
   _autoInput.steer = steer;
-  // In engen Kurven leicht vom Gas
+  // Ease off the gas slightly in tight turns
   _autoInput.throttle = s.wrongWay ? 0.5 : 1 - 0.35 * Math.abs(steer) * Math.abs(steer);
   _autoInput.drift = false;
   _autoInput.useItem = false;

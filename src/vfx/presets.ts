@@ -1,10 +1,10 @@
 /**
- * Emitter-Presets – fertige Partikel-Rezepte für alle Spielsituationen.
+ * Emitter presets – ready-made particle recipes for all game situations.
  *
- * Alle Funktionen schreiben in EIN wiederverwendetes `EmitConfig`-Objekt und
- * in Scratch-Vektoren, sodass beim Emittieren keine Allokationen entstehen.
- * Positionen/Richtungen werden per Wert kopiert, Aufrufer dürfen also ihre
- * eigenen Scratch-Vektoren übergeben.
+ * All functions write into ONE reused `EmitConfig` object and
+ * into scratch vectors, so no allocations occur during emission.
+ * Positions/directions are copied by value, so callers may pass
+ * in their own scratch vectors.
  */
 import * as THREE from 'three';
 import { DRIFT_TIER_COLORS } from '../core/constants';
@@ -13,12 +13,12 @@ import type { EmitConfig, ParticleSystem } from './ParticleSystem';
 const _pos = new THREE.Vector3();
 const _vel = new THREE.Vector3();
 
-/** Regenbogen-Palette für Item-Box, Stern und Konfetti */
+/** Rainbow palette for item box, star, and confetti */
 export const RAINBOW: readonly number[] = [0xff5252, 0xffab40, 0xffff00, 0x69f0ae, 0x40c4ff, 0x7c4dff, 0xff4081];
 const CONFETTI: readonly number[] = [0xff1744, 0xff9100, 0xffea00, 0x00e676, 0x00b0ff, 0xd500f9, 0xffffff];
 const SPARK_TIER0 = 0xc8c8c8;
 
-/** Gemeinsames Config-Objekt – wird vor jedem Preset zurückgesetzt */
+/** Shared config object – reset before every preset */
 const cfg: EmitConfig = { position: _pos };
 
 function reset(): EmitConfig {
@@ -48,10 +48,10 @@ function reset(): EmitConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Drift / Reifen
+// Drift / tires
 // ---------------------------------------------------------------------------
 
-/** Drift-Funken an einem Hinterrad. Tier 0 = kleine graue Funken. */
+/** Drift sparks at a rear wheel. Tier 0 = small gray sparks. */
 export function emitDriftSparks(ps: ParticleSystem, wheelPos: THREE.Vector3, backDir: THREE.Vector3, tier: number, count = 1): void {
   const c = reset();
   const t = THREE.MathUtils.clamp(tier, 0, 3);
@@ -75,7 +75,7 @@ export function emitDriftSparks(ps: ParticleSystem, wheelPos: THREE.Vector3, bac
   c.texture = 'spark';
   c.stretch = true;
   ps.emit(c);
-  // Heller Kern
+  // Bright core
   if (t > 0) {
     c.count = Math.max(1, Math.floor(count / 2));
     c.sizeStart = 0.16;
@@ -87,7 +87,7 @@ export function emitDriftSparks(ps: ParticleSystem, wheelPos: THREE.Vector3, bac
   }
 }
 
-/** Weißer Reifenrauch (Drift auf Straße) */
+/** White tire smoke (drifting on road) */
 export function emitTireSmoke(ps: ParticleSystem, wheelPos: THREE.Vector3, backDir: THREE.Vector3, count = 1): void {
   const c = reset();
   _pos.copy(wheelPos);
@@ -112,7 +112,7 @@ export function emitTireSmoke(ps: ParticleSystem, wheelPos: THREE.Vector3, backD
   ps.emit(c);
 }
 
-/** Staub / Dreck (Off-Road) */
+/** Dust / dirt (off-road) */
 export function emitDust(ps: ParticleSystem, wheelPos: THREE.Vector3, backDir: THREE.Vector3, count = 1, color = 0xa89a7a): void {
   const c = reset();
   _pos.copy(wheelPos);
@@ -136,7 +136,7 @@ export function emitDust(ps: ParticleSystem, wheelPos: THREE.Vector3, backDir: T
   c.spin = 1.2;
   c.randomRotation = true;
   ps.emit(c);
-  // Kleine Dreckbrocken
+  // Small dirt clumps
   c.count = Math.max(1, Math.round(count * 0.6));
   c.sizeStart = 0.08;
   c.sizeEnd = 0.05;
@@ -156,7 +156,7 @@ export function emitDust(ps: ParticleSystem, wheelPos: THREE.Vector3, backDir: T
 // Boost
 // ---------------------------------------------------------------------------
 
-/** Boost-Flamme aus einem Auspuff (orange → blau, additiv) */
+/** Boost flame from an exhaust (orange → blue, additive) */
 export function emitBoostFlame(ps: ParticleSystem, exhaustPos: THREE.Vector3, backDir: THREE.Vector3, power: number, count = 2): void {
   const c = reset();
   const p = THREE.MathUtils.clamp(power, 0.5, 2);
@@ -179,7 +179,7 @@ export function emitBoostFlame(ps: ParticleSystem, exhaustPos: THREE.Vector3, ba
   c.blending = 'additive';
   c.texture = 'soft';
   ps.emit(c);
-  // Heißer, blau-weißer Kern direkt am Auspuff
+  // Hot, blue-white core right at the exhaust
   c.count = 1;
   c.sizeStart = 0.26 * p;
   c.sizeEnd = 0.05;
@@ -190,7 +190,7 @@ export function emitBoostFlame(ps: ParticleSystem, exhaustPos: THREE.Vector3, ba
   ps.emit(c);
 }
 
-/** Boost-Start: kräftiger Flammenstoß + Ring */
+/** Boost start: powerful flame burst + ring */
 export function emitBoostBurst(ps: ParticleSystem, exhaustPos: THREE.Vector3, backDir: THREE.Vector3, power: number): void {
   emitBoostFlame(ps, exhaustPos, backDir, power * 1.4, 14);
   const c = reset();
@@ -206,7 +206,7 @@ export function emitBoostBurst(ps: ParticleSystem, exhaustPos: THREE.Vector3, ba
   c.blending = 'additive';
   c.texture = 'ring';
   ps.emit(c);
-  // Funken
+  // Sparks
   c.count = 10;
   c.life = 0.4;
   c.lifeJitter = 0.15;
@@ -221,13 +221,13 @@ export function emitBoostBurst(ps: ParticleSystem, exhaustPos: THREE.Vector3, ba
   ps.emit(c);
 }
 
-/** Geschwindigkeitslinien: Streaks, die um das Kart herum nach hinten rasen */
+/** Speed lines: streaks racing backward around the kart */
 export function emitSpeedLines(ps: ParticleSystem, kartPos: THREE.Vector3, forward: THREE.Vector3, speed: number, count = 2): void {
   const c = reset();
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
     const r = 1.8 + Math.random() * 2.5;
-    // Ring um die Fahrtachse (näherungsweise horizontal/vertikal)
+    // Ring around the travel axis (approximately horizontal/vertical)
     _pos.copy(kartPos).addScaledVector(forward, 7 + Math.random() * 6);
     _pos.x += Math.cos(a) * r * (1 - Math.abs(forward.x) * 0.5);
     _pos.z += Math.sin(a) * r * (1 - Math.abs(forward.z) * 0.5);
@@ -250,10 +250,10 @@ export function emitSpeedLines(ps: ParticleSystem, kartPos: THREE.Vector3, forwa
 }
 
 // ---------------------------------------------------------------------------
-// Treffer / Explosionen
+// Hits / explosions
 // ---------------------------------------------------------------------------
 
-/** Gelber Stern, der um den Kopf kreist (Spin-Treffer) – pro Aufruf ein Stern */
+/** Yellow star circling the head (spin hit) – one star per call */
 export function emitHitStar(ps: ParticleSystem, headPos: THREE.Vector3, angle: number): void {
   const c = reset();
   const r = 0.55;
@@ -273,11 +273,11 @@ export function emitHitStar(ps: ParticleSystem, headPos: THREE.Vector3, angle: n
   ps.emit(c);
 }
 
-/** Explosion: Feuerball + Rauch + Funken + Druckwelle */
+/** Explosion: fireball + smoke + sparks + shockwave */
 export function emitExplosion(ps: ParticleSystem, pos: THREE.Vector3, radius = 4): void {
   const r = THREE.MathUtils.clamp(radius, 1.5, 12) / 4;
   const c = reset();
-  // Feuerball
+  // Fireball
   _pos.copy(pos);
   _pos.y += 0.5 * r;
   _vel.set(0, 2.5 * r, 0);
@@ -296,7 +296,7 @@ export function emitExplosion(ps: ParticleSystem, pos: THREE.Vector3, radius = 4
   c.blending = 'additive';
   c.texture = 'soft';
   ps.emit(c);
-  // Druckwelle
+  // Shockwave
   c.count = 1;
   c.spread = 0;
   c.velocitySpread = 0;
@@ -311,7 +311,7 @@ export function emitExplosion(ps: ParticleSystem, pos: THREE.Vector3, radius = 4
   c.drag = 0;
   c.texture = 'ring';
   ps.emit(c);
-  // Funken
+  // Sparks
   c.count = Math.round(36 * r);
   c.spread = 0.3 * r;
   _vel.set(0, 6 * r, 0);
@@ -329,7 +329,7 @@ export function emitExplosion(ps: ParticleSystem, pos: THREE.Vector3, radius = 4
   c.texture = 'spark';
   c.stretch = true;
   ps.emit(c);
-  // Rauch (normal)
+  // Smoke (normal)
   c.count = Math.round(18 * r);
   c.spread = 0.6 * r;
   _vel.set(0, 3 * r, 0);
@@ -354,7 +354,7 @@ export function emitExplosion(ps: ParticleSystem, pos: THREE.Vector3, radius = 4
   ps.emit(c);
 }
 
-/** Kollisions-Funken (Wand / anderes Kart) */
+/** Collision sparks (wall / other kart) */
 export function emitCollisionSparks(ps: ParticleSystem, pos: THREE.Vector3, impulse: number): void {
   const c = reset();
   const n = THREE.MathUtils.clamp(Math.round(impulse * 1.5), 4, 28);
@@ -392,7 +392,7 @@ export function emitCollisionSparks(ps: ParticleSystem, pos: THREE.Vector3, impu
   ps.emit(c);
 }
 
-/** Landungs-Staubring */
+/** Landing dust ring */
 export function emitLandingDust(ps: ParticleSystem, pos: THREE.Vector3, impact: number, color = 0xcfc4a8): void {
   const s = THREE.MathUtils.clamp(impact / 12, 0.4, 1.6);
   const c = reset();
@@ -426,7 +426,7 @@ export function emitLandingDust(ps: ParticleSystem, pos: THREE.Vector3, impact: 
   ps.emit(c);
 }
 
-/** Squash-Treffer: flacher Staubstoß */
+/** Squash hit: flat dust puff */
 export function emitSquashPuff(ps: ParticleSystem, pos: THREE.Vector3): void {
   emitLandingDust(ps, pos, 14, 0xd7d7d7);
 }
@@ -435,7 +435,7 @@ export function emitSquashPuff(ps: ParticleSystem, pos: THREE.Vector3): void {
 // Items
 // ---------------------------------------------------------------------------
 
-/** Item-Box: Regenbogen-Splitter + Funkeln */
+/** Item box: rainbow shards + sparkle */
 export function emitItemBoxBurst(ps: ParticleSystem, pos: THREE.Vector3): void {
   const c = reset();
   _pos.copy(pos);
@@ -485,7 +485,7 @@ export function emitItemBoxBurst(ps: ParticleSystem, pos: THREE.Vector3): void {
   ps.emit(c);
 }
 
-/** Panzer-Abprall */
+/** Shell bounce */
 export function emitShellBounce(ps: ParticleSystem, pos: THREE.Vector3): void {
   emitCollisionSparks(ps, pos, 8);
   const c = reset();
@@ -501,10 +501,10 @@ export function emitShellBounce(ps: ParticleSystem, pos: THREE.Vector3): void {
   ps.emit(c);
 }
 
-/** Blitzeinschlag auf einem Kart */
+/** Lightning strike on a kart */
 export function emitLightningStrike(ps: ParticleSystem, pos: THREE.Vector3): void {
   const c = reset();
-  // Heller Blitz-Flash
+  // Bright lightning flash
   _pos.copy(pos);
   _pos.y += 1.0;
   c.count = 1;
@@ -517,7 +517,7 @@ export function emitLightningStrike(ps: ParticleSystem, pos: THREE.Vector3): voi
   c.blending = 'additive';
   c.texture = 'soft';
   ps.emit(c);
-  // Blitz-Säule (Streaks nach unten)
+  // Lightning column (downward streaks)
   c.count = 14;
   c.spread = 0.3;
   _pos.y += 3.5;
@@ -532,7 +532,7 @@ export function emitLightningStrike(ps: ParticleSystem, pos: THREE.Vector3): voi
   c.texture = 'spark';
   c.stretch = true;
   ps.emit(c);
-  // Funken + Funkeln
+  // Sparks + sparkle
   _pos.copy(pos);
   _pos.y += 0.6;
   _vel.set(0, 5, 0);
@@ -562,7 +562,7 @@ export function emitLightningStrike(ps: ParticleSystem, pos: THREE.Vector3): voi
   ps.emit(c);
 }
 
-/** Stern-Glitzer-Spur */
+/** Star glitter trail */
 export function emitStarGlitter(ps: ParticleSystem, pos: THREE.Vector3, backDir: THREE.Vector3, count = 2): void {
   const c = reset();
   _pos.copy(pos);
@@ -588,10 +588,10 @@ export function emitStarGlitter(ps: ParticleSystem, pos: THREE.Vector3, backDir:
 }
 
 // ---------------------------------------------------------------------------
-// Zieleinlauf
+// Finish line
 // ---------------------------------------------------------------------------
 
-/** Konfetti-Regen */
+/** Confetti rain */
 export function emitConfetti(ps: ParticleSystem, pos: THREE.Vector3, count = 140): void {
   const c = reset();
   _pos.copy(pos);

@@ -1,5 +1,5 @@
 /**
- * Drift-Anzeige neben dem Tacho: drei Pips + Funken in der Stufenfarbe.
+ * Drift indicator next to the speedometer: three pips + sparks in the tier color.
  */
 import { DRIFT_TIER_COLORS } from '../../core/constants';
 import { el, toggleClass } from '../dom';

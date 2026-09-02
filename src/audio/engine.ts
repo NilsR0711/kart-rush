@@ -1,7 +1,7 @@
 /**
- * Prozeduraler Motorsound: verstimmte Oszillatoren + gefiltertes Rauschen,
- * simulierte Gänge, Vibrato, Boost-Pitch, Reifenquietschen beim Drift,
- * Rumpeln auf Off-Road.
+ * Procedural engine sound: detuned oscillators + filtered noise,
+ * simulated gears, vibrato, boost pitch, tire squeal on drift,
+ * rumble on off-road.
  */
 import { noiseBuffer } from './synth';
 
@@ -15,7 +15,7 @@ export interface EnginePlayerState {
   isGrounded: boolean;
 }
 
-/** Gangwechsel-Schwellen (Anteil der Höchstgeschwindigkeit) */
+/** Gear-change thresholds (fraction of top speed) */
 const GEARS = [0, 0.2, 0.42, 0.66, 1.01];
 const BASE_HZ = 48;
 const RANGE_HZ = 125;
@@ -50,7 +50,7 @@ export class EngineSound {
     this.output.gain.value = 0;
     this.output.connect(destination);
 
-    // --- Motor-Kern -----------------------------------------------------
+    // --- Engine core -----------------------------------------------------
     this.filter = ctx.createBiquadFilter();
     this.filter.type = 'lowpass';
     this.filter.frequency.value = 400;
@@ -79,7 +79,7 @@ export class EngineSound {
     this.oscSquare.connect(squareGain).connect(this.filter);
     this.oscSub.connect(subGain).connect(this.filter);
 
-    // Vibrato: LFO auf Detune aller Oszillatoren
+    // Vibrato: LFO on the detune of all oscillators
     this.lfo = ctx.createOscillator();
     this.lfo.type = 'sine';
     this.lfo.frequency.value = 7;
@@ -89,7 +89,7 @@ export class EngineSound {
     this.lfoGain.connect(this.oscSaw.detune);
     this.lfoGain.connect(this.oscSquare.detune);
 
-    // Auspuff-Rauschen
+    // Exhaust noise
     this.exhaustFilter = ctx.createBiquadFilter();
     this.exhaustFilter.type = 'bandpass';
     this.exhaustFilter.frequency.value = 300;
@@ -98,7 +98,7 @@ export class EngineSound {
     this.exhaustGain.gain.value = 0.12;
     this.exhaustFilter.connect(this.exhaustGain).connect(this.filter);
 
-    // --- Reifenquietschen ------------------------------------------------
+    // --- Tire squeal ------------------------------------------------
     this.skidFilter = ctx.createBiquadFilter();
     this.skidFilter.type = 'bandpass';
     this.skidFilter.frequency.value = 900;
@@ -107,7 +107,7 @@ export class EngineSound {
     this.skidGain.gain.value = 0;
     this.skidFilter.connect(this.skidGain).connect(this.output);
 
-    // --- Off-Road-Rumpeln ----------------------------------------------
+    // --- Off-road rumble ----------------------------------------------
     const rumbleFilter = ctx.createBiquadFilter();
     rumbleFilter.type = 'lowpass';
     rumbleFilter.frequency.value = 140;
@@ -137,32 +137,32 @@ export class EngineSound {
     this.output.gain.setTargetAtTime(this.active ? 1 : 0, t, 0.3);
   }
 
-  /** Motor hörbar (Rennen) oder stumm (Menü/Pause) – weich geblendet. */
+  /** Engine audible (racing) or muted (menu/pause) – soft-faded. */
   setActive(active: boolean): void {
     this.active = active;
     this.output.gain.setTargetAtTime(active ? 1 : 0, this.ctx.currentTime, active ? 0.25 : 0.12);
   }
 
-  /** Wird jeden Frame gerufen. */
+  /** Called every frame. */
   update(dt: number, s: EnginePlayerState): void {
     if (!this.running || !this.active) return;
     const t = this.ctx.currentTime;
     const norm = s.maxSpeed > 0 ? Math.min(1.4, Math.max(0, Math.abs(s.speed) / s.maxSpeed)) : 0;
 
-    // Gang bestimmen und Drehzahl innerhalb des Gangs berechnen
+    // Determine gear and compute RPM within the gear
     let gear = 0;
     while (gear < GEARS.length - 2 && norm >= GEARS[gear + 1]) gear++;
     const lo = GEARS[gear];
     const hi = GEARS[gear + 1];
     let targetRpm = 0.15 + 0.85 * Math.min(1, (norm - lo) / (hi - lo));
     if (norm > 1) targetRpm = 1 + (norm - 1) * 0.6;
-    if (!s.isGrounded) targetRpm += 0.18; // Motor dreht frei in der Luft
+    if (!s.isGrounded) targetRpm += 0.18; // Engine revs freely in the air
 
-    // Beim Hochschalten fällt die Drehzahl schnell, beim Beschleunigen steigt sie träger
+    // RPM drops quickly when shifting up, rises more sluggishly when accelerating
     const rate = targetRpm < this.rpm ? 14 : 6;
     this.rpm += (targetRpm - this.rpm) * Math.min(1, rate * dt);
 
-    // Boost-Anteil weich einblenden
+    // Softly fade in the boost amount
     const boostTarget = s.boostActive ? 1 : 0;
     this.boostBlend += (boostTarget - this.boostBlend) * Math.min(1, 8 * dt);
 
@@ -178,13 +178,13 @@ export class EngineSound {
     const load = s.isGrounded ? 1 : 0.8;
     this.engineGain.gain.setTargetAtTime((0.16 + norm * 0.16 + this.boostBlend * 0.08) * load, t, 0.05);
 
-    // Reifenquietschen beim Drift (nur am Boden, nur bei Tempo)
+    // Tire squeal on drift (only on the ground, only at speed)
     const skidOn = s.isDrifting && s.isGrounded && norm > 0.25;
     const skidLevel = skidOn ? 0.09 + Math.min(3, s.driftTier) * 0.03 : 0;
     this.skidGain.gain.setTargetAtTime(skidLevel, t, 0.06);
     this.skidFilter.frequency.setTargetAtTime(850 + Math.min(3, s.driftTier) * 260 + norm * 200, t, 0.08);
 
-    // Rumpeln abseits der Strecke
+    // Rumble off the track
     const rumbleOn = s.surface === 'offroad' && s.isGrounded && norm > 0.08;
     this.rumbleGain.gain.setTargetAtTime(rumbleOn ? 0.25 + norm * 0.2 : 0, t, 0.08);
   }

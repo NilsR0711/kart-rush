@@ -1,10 +1,10 @@
 /**
- * Halbkreis-Tacho als SVG: Bogen mit Verlauf, Zeiger, km/h-Ziffern.
- * Bei Boost glüht der Bogen orange.
+ * Semicircular speedometer as SVG: gradient arc, needle, km/h digits.
+ * The arc glows orange during a boost.
  */
 import { el, svg, setText, toggleClass, clamp } from '../dom';
 
-/** Skalenende der Anzeige in km/h */
+/** End of the gauge scale in km/h */
 const GAUGE_MAX_KMH = 180;
 const ARC_PATH = 'M 20 100 A 80 80 0 0 1 180 100';
 const ARC_LENGTH = Math.PI * 80;
@@ -64,7 +64,7 @@ export class Speedometer {
       this.lastKmh = rounded;
       setText(this.valueText, String(rounded));
     }
-    // Zeiger und Bogen in 1/200-Schritten aktualisieren, feiner ist nicht sichtbar
+    // Update needle and arc in 1/200 steps, finer resolution isn't visible
     const fraction = Math.round(clamp(kmh / GAUGE_MAX_KMH, 0, 1) * 200) / 200;
     if (fraction !== this.lastFraction) {
       this.lastFraction = fraction;

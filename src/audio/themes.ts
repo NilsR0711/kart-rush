@@ -1,11 +1,11 @@
 /**
- * Musikdaten für den Step-Sequencer: pro Thema Tempo, Akkordfolge,
- * Bass-/Akkord-Stil, Melodie (16tel-Raster) und Drum-Pattern.
+ * Music data for the step sequencer: per theme, tempo, chord progression,
+ * bass/chord style, melody (16th-note grid) and drum pattern.
  *
- * Melodie-Notation: Tokens durch Leerzeichen getrennt, 16 pro Takt.
- *   "C4"  Note anschlagen     "."  Pause     "_"  Ton halten (Bindung)
- *   "|"   optischer Takttrenner (wird ignoriert)
- * Drum-Notation: 16 Zeichen pro Takt, "x" = Schlag, "o" = offene Hi-Hat, "." = Pause.
+ * Melody notation: tokens separated by spaces, 16 per bar.
+ *   "C4"  play note     "."  rest     "_"  hold note (tie)
+ *   "|"   visual bar separator (ignored)
+ * Drum notation: 16 characters per bar, "x" = hit, "o" = open hi-hat, "." = rest.
  */
 import { noteToMidi } from './synth';
 
@@ -23,9 +23,9 @@ export interface DrumPattern {
 export interface ThemeDef {
   name: MusicThemeName;
   bpm: number;
-  /** Anteil der Verzögerung ungerader 16tel (0 = gerade, 0.2 = leichter Shuffle) */
+  /** Delay fraction for odd 16th notes (0 = straight, 0.2 = light shuffle) */
   swing: number;
-  /** Akkorde je Takt (MIDI-Noten); Länge = Schleifenlänge in Takten */
+  /** Chords per bar (MIDI notes); length = loop length in bars */
   chords: number[][];
   bassStyle: BassStyle;
   bassWave: OscillatorType;
@@ -36,7 +36,7 @@ export interface ThemeDef {
   leadInstrument: LeadInstrument;
   leadGain: number;
   drums: DrumPattern;
-  /** Relative Lautstärke des gesamten Themas */
+  /** Relative volume of the entire theme */
   gain: number;
 }
 
@@ -50,7 +50,7 @@ const QUALITY_INTERVALS: Readonly<Record<Quality, number[]>> = {
   sus4: [0, 5, 7],
 };
 
-/** Akkord aus Grundton (Notenname) und Qualität */
+/** Chord from root (note name) and quality */
 export function chord(root: string, quality: Quality = 'maj'): number[] {
   const base = noteToMidi(root);
   return QUALITY_INTERVALS[quality].map((i) => base + i);
@@ -59,7 +59,7 @@ export function chord(root: string, quality: Quality = 'maj'): number[] {
 const C = chord;
 
 export const THEMES: Readonly<Record<MusicThemeName, ThemeDef>> = {
-  // Entspannt-fröhlich, leichter Shuffle, Offbeat-Akkorde
+  // Relaxed and cheerful, light shuffle, offbeat chords
   menu: {
     name: 'menu',
     bpm: 108,
@@ -90,7 +90,7 @@ export const THEMES: Readonly<Record<MusicThemeName, ThemeDef>> = {
     gain: 0.8,
   },
 
-  // Fröhliches Dur, 150 bpm, hüpfender Bass
+  // Cheerful major, 150 bpm, bouncy bass
   meadow: {
     name: 'meadow',
     bpm: 150,
@@ -121,7 +121,7 @@ export const THEMES: Readonly<Record<MusicThemeName, ThemeDef>> = {
     gain: 0.85,
   },
 
-  // Orientalisch-phrygisch, Sägezahn-Lead mit Filter, treibende Percussion
+  // Oriental-phrygian, sawtooth lead with filter, driving percussion
   desert: {
     name: 'desert',
     bpm: 126,
@@ -152,7 +152,7 @@ export const THEMES: Readonly<Record<MusicThemeName, ThemeDef>> = {
     gain: 0.8,
   },
 
-  // Hell und glockig, D-Dur-Arpeggien
+  // Bright and bell-like, D-major arpeggios
   snow: {
     name: 'snow',
     bpm: 132,
@@ -183,7 +183,7 @@ export const THEMES: Readonly<Record<MusicThemeName, ThemeDef>> = {
     gain: 0.75,
   },
 
-  // Synthwave: 16tel-Oktavbass, Sägezahn-Pads, Rechteck-Lead
+  // Synthwave: 16th-note octave bass, sawtooth pads, square lead
   night: {
     name: 'night',
     bpm: 116,
@@ -214,7 +214,7 @@ export const THEMES: Readonly<Record<MusicThemeName, ThemeDef>> = {
     gain: 0.8,
   },
 
-  // Fanfare / Sieges-Loop
+  // Fanfare / victory loop
   results: {
     name: 'results',
     bpm: 140,

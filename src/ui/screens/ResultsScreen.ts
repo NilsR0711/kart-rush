@@ -1,6 +1,6 @@
 /**
- * Ergebnisbildschirm: Rangliste mit Medaillen, Spielerzeile hervorgehoben,
- * Konfetti bei Podiumsplatz, Buttons „Nochmal“ / „Menü“.
+ * Results screen: standings with medals, the player's row highlighted,
+ * confetti on a podium finish, "Play again" / "Menu" buttons.
  */
 import type { RaceResult } from '../../core/types';
 import { el } from '../dom';

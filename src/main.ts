@@ -2,12 +2,12 @@ import { Game } from './core/Game';
 import { getAutopilotInput } from './kart/RaceTracker';
 
 const root = document.getElementById('app');
-if (!root) throw new Error('Kein #app-Element gefunden');
+if (!root) throw new Error('No #app element found');
 
 const game = new Game(root);
-// Debug-Zugriff im Entwicklungsmodus (z. B. für automatisierte Tests in der Konsole)
+// Debug access in development mode (e.g. for automated tests in the console)
 if (import.meta.env.DEV) {
   (window as unknown as { __kartRush: unknown }).__kartRush = { game, getAutopilotInput };
 }
 
-game.start().catch((err) => console.error('[Kart Rush] Fataler Fehler:', err));
+game.start().catch((err) => console.error('[Kart Rush] Fatal error:', err));

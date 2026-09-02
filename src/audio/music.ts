@@ -1,6 +1,6 @@
 /**
- * Step-Sequencer (16tel-Raster) mit Lookahead-Scheduling auf `AudioContext.currentTime`.
- * Spielt Bass, Lead, Akkorde und Drums je Thema; wechselt Themen mit Crossfade.
+ * Step sequencer (16th-note grid) with lookahead scheduling on `AudioContext.currentTime`.
+ * Plays bass, lead, chords and drums per theme; switches themes with a crossfade.
  */
 import { midiToHz, noteToMidi, playNoise, playTone } from './synth';
 import { THEMES, type LeadInstrument, type MusicThemeName, type ThemeDef } from './themes';
@@ -13,11 +13,11 @@ const CROSSFADE_SEC = 0.9;
 interface Note {
   step: number;
   midi: number;
-  /** Länge in 16teln */
+  /** Length in 16th notes */
   length: number;
 }
 
-/** Melodie-String → Noten mit Länge (Bindungen "_" verlängern die vorige Note). */
+/** Melody string → notes with length (ties "_" extend the previous note). */
 function parseMelody(pattern: string): Note[] {
   const tokens = pattern.split(/\s+/).filter((t) => t.length > 0 && t !== '|');
   const notes: Note[] = [];
@@ -34,7 +34,7 @@ function parseMelody(pattern: string): Note[] {
   return notes;
 }
 
-/** Drum-String ("x..o|x...") → Array je Schritt: 0 = nichts, 1 = Schlag, 2 = offen/Akzent */
+/** Drum string ("x..o|x...") → array per step: 0 = nothing, 1 = hit, 2 = open/accent */
 function parseDrum(pattern: string): number[] {
   return pattern
     .replace(/\|/g, '')
@@ -42,7 +42,7 @@ function parseDrum(pattern: string): number[] {
     .map((c) => (c === 'x' ? 1 : c === 'o' ? 2 : 0));
 }
 
-/** Bass-Linie für einen Takt aus dem Akkord erzeugen */
+/** Generate a bass line for a bar from the chord */
 function bassForBar(theme: ThemeDef, chordNotes: number[]): Note[] {
   const root = chordNotes[0] - 12;
   const third = chordNotes[1] - 12;
@@ -83,7 +83,7 @@ function bassForBar(theme: ThemeDef, chordNotes: number[]): Note[] {
   }
 }
 
-/** Akkord-Anschläge für einen Takt */
+/** Chord hits for a bar */
 function chordsForBar(theme: ThemeDef, chordNotes: number[]): Note[] {
   switch (theme.chordStyle) {
     case 'pad':
@@ -97,7 +97,7 @@ function chordsForBar(theme: ThemeDef, chordNotes: number[]): Note[] {
   }
 }
 
-/** Ein laufendes Thema mit eigenem Gain (für Crossfades) */
+/** A running theme with its own gain (for crossfades) */
 class Voice {
   readonly gain: GainNode;
   private step = 0;
@@ -138,7 +138,7 @@ class Voice {
     this.hat = parseDrum(theme.drums.hat);
   }
 
-  /** Plant alle Schritte bis `until` (Sekunden AudioContext-Zeit). */
+  /** Schedules all steps up to `until` (AudioContext time in seconds). */
   schedule(until: number, rate: number, transpose: number): void {
     if (this.stopped) return;
     const stepDur = 60 / this.theme.bpm / 4 / rate;
@@ -241,7 +241,7 @@ class Voice {
     this.gain.gain.linearRampToValueAtTime(this.theme.gain, t + CROSSFADE_SEC);
   }
 
-  /** Blendet aus und stoppt danach das Scheduling. */
+  /** Fades out and then stops scheduling. */
   fadeOut(): void {
     const t = this.ctx.currentTime;
     this.gain.gain.cancelScheduledValues(t);
@@ -275,7 +275,7 @@ export class MusicPlayer {
     return this.current?.theme.name ?? null;
   }
 
-  /** Thema wechseln (null = Stille) – mit Crossfade. */
+  /** Switches theme (null = silence) – with a crossfade. */
   play(name: MusicThemeName | null): void {
     if (this.current?.theme.name === name) return;
     if (this.current) {
@@ -293,7 +293,7 @@ export class MusicPlayer {
     this.current = voice;
   }
 
-  /** Letzte Runde: +8 % Tempo, zwei Halbtöne höher */
+  /** Final lap: +8% tempo, two semitones higher */
   setFinalLap(on: boolean): void {
     this.rate = on ? 1.08 : 1;
     this.transpose = on ? 2 : 0;

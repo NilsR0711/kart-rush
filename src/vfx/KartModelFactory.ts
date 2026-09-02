@@ -1,17 +1,17 @@
 /**
- * KartModelFactory – baut prozedurale Low-Poly-Karts samt Fahrer.
+ * KartModelFactory – builds procedural low-poly karts including the driver.
  *
- * Konventionen:
- *  - Ursprung am Boden, mittig unter dem Kart.
- *  - Lokale Fahrtrichtung = +Z (KartVisuals erkennt die Konvention der Physik
- *    automatisch und dreht das Modell bei Bedarf um 180°).
- *  - Maße: ca. 2.2 m lang (Z), 1.4 m breit (X).
+ * Conventions:
+ *  - Origin at the ground, centered under the kart.
+ *  - Local driving direction = +Z (KartVisuals automatically detects the physics
+ *    convention and rotates the model by 180° if needed).
+ *  - Dimensions: approx. 2.2 m long (Z), 1.4 m wide (X).
  *
- * Hierarchie:
+ * Hierarchy:
  *   root (Hop/Spin/Flip/Squash/Scale)
- *   ├── body (Lean/Pitch) – Chassis, Spoiler, Sitz, Lenkrad, Fahrer
- *   ├── steerPivots.l/r (Lenkung um Y) → wheels.fl/fr (Rotation um X)
- *   └── wheels.rl/rr (Rotation um X)
+ *   ├── body (Lean/Pitch) – chassis, spoiler, seat, steering wheel, driver
+ *   ├── steerPivots.l/r (steering around Y) → wheels.fl/fr (rotation around X)
+ *   └── wheels.rl/rr (rotation around X)
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -22,28 +22,28 @@ export interface KartModel {
   root: THREE.Group;
   body: THREE.Group;
   wheels: { fl: THREE.Object3D; fr: THREE.Object3D; rl: THREE.Object3D; rr: THREE.Object3D };
-  /** Eltern-Objekte der Vorderräder – Rotation um Y = Lenkeinschlag */
+  /** Parent objects of the front wheels – rotation around Y = steering angle */
   steerPivots: { l: THREE.Object3D; r: THREE.Object3D };
   driver: THREE.Group;
   head: THREE.Object3D;
-  /** Auspuff-Endpunkte (Welt-Position per getWorldPosition abfragbar) */
+  /** Exhaust endpoints (world position queryable via getWorldPosition) */
   exhausts: THREE.Object3D[];
   steeringWheel: THREE.Object3D;
-  /** Stern-Modus: pulsierendes Regenbogen-Emissive auf allen Lackteilen */
+  /** Star mode: pulsating rainbow emissive on all painted parts */
   setStar(active: boolean): void;
-  /** Weißes Aufblitzen (0 = aus, 1 = voll) – z. B. Unverwundbarkeit nach Respawn */
+  /** White flash (0 = off, 1 = full) – e.g. invincibility after respawn */
   setColorFlash(t: number): void;
   dispose(): void;
 }
 
 // ---------------------------------------------------------------------------
-// Canvas-Texturen (werden einmalig erzeugt und von allen Modellen geteilt)
+// Canvas textures (created once and shared by all models)
 // ---------------------------------------------------------------------------
 
 let tireTexture: THREE.CanvasTexture | null = null;
 const plateTextures = new Map<number, THREE.CanvasTexture>();
 
-/** Reifenprofil: dunkles Gummi mit hellen Querrillen */
+/** Tire tread: dark rubber with light cross grooves */
 function getTireTexture(): THREE.CanvasTexture {
   if (tireTexture) return tireTexture;
   const c = document.createElement('canvas');
@@ -67,7 +67,7 @@ function getTireTexture(): THREE.CanvasTexture {
   return tireTexture;
 }
 
-/** Nummernschild mit Kart-Nummer */
+/** License plate with kart number */
 function getPlateTexture(num: number, accent: number): THREE.CanvasTexture {
   const key = num * 0x1000000 + accent;
   const cached = plateTextures.get(key);
@@ -98,13 +98,13 @@ function getPlateTexture(num: number, accent: number): THREE.CanvasTexture {
 // Builder
 // ---------------------------------------------------------------------------
 
-/** Kleiner Helfer, der alle erzeugten Ressourcen für dispose() sammelt */
+/** Small helper that collects all created resources for dispose() */
 class Builder {
   readonly geometries: THREE.BufferGeometry[] = [];
   readonly materials: THREE.Material[] = [];
-  /** Lackteile (Karosserie + Akzent) – werden beim Stern eingefärbt */
+  /** Painted parts (body + accent) – colored during star mode */
   readonly paint: THREE.MeshStandardMaterial[] = [];
-  /** Alle Standard-Materialien – für den weißen Flash */
+  /** All standard materials – for the white flash */
   readonly flashable: THREE.MeshStandardMaterial[] = [];
 
   geo<T extends THREE.BufferGeometry>(g: T): T {
@@ -140,7 +140,7 @@ class Builder {
     return this.geo(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)));
   }
 
-  /** Zylinder von a nach b (für Arme, Hörner, Streben) */
+  /** Cylinder from a to b (for arms, horns, struts) */
   limb(a: THREE.Vector3, b: THREE.Vector3, r: number, m: THREE.Material, parent: THREE.Object3D): THREE.Mesh {
     const len = a.distanceTo(b);
     const g = this.geo(new THREE.CapsuleGeometry(r, len, 4, 10));
@@ -154,7 +154,7 @@ class Builder {
   }
 }
 
-/** Erzeugt ein Rad (Reifen + Felge + Nabe), Achse entlang X, Pivot in der Achse */
+/** Creates a wheel (tire + rim + hub), axis along X, pivot at the axis */
 function buildWheel(b: Builder, radius: number, width: number, accent: number): THREE.Object3D {
   const pivot = new THREE.Object3D();
   const tireMat = b.mat({ map: getTireTexture(), color: 0xffffff, roughness: 0.95, metalness: 0.0 });
@@ -167,7 +167,7 @@ function buildWheel(b: Builder, radius: number, width: number, accent: number): 
   rim.rotation.z = Math.PI / 2;
   const hub = b.mesh(b.geo(new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, width + 0.06, 8, 1)), hubMat, 0, 0, 0, pivot);
   hub.rotation.z = Math.PI / 2;
-  // Speichen-Optik: 5 Boxen auf der Felge
+  // Spoke look: 5 boxes on the rim
   const spokeGeo = b.geo(new THREE.BoxGeometry(width + 0.03, radius * 0.5, radius * 0.1));
   for (let i = 0; i < 5; i++) {
     const s = b.mesh(spokeGeo, hubMat, 0, 0, 0, pivot);
@@ -179,7 +179,7 @@ function buildWheel(b: Builder, radius: number, width: number, accent: number): 
   return pivot;
 }
 
-/** Kopfbedeckung je Charakter-ID */
+/** Headwear per character ID */
 function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.Object3D, headR: number): void {
   const color = b.mat({ color: character.color, roughness: 0.55, metalness: 0.05 }, true);
   const accent = b.mat({ color: character.accent, roughness: 0.5, metalness: 0.1 }, true);
@@ -189,7 +189,7 @@ function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.O
 
   switch (id) {
     case 'luna': {
-      // Wollmütze mit Bommel und Akzent-Band
+      // Wool hat with pompom and accent band
       const dome = b.mesh(b.geo(new THREE.SphereGeometry(headR * 1.05, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)), color, 0, headR * 0.05, 0, head);
       dome.scale.y = 1.15;
       const band = b.mesh(b.geo(new THREE.TorusGeometry(headR * 0.98, headR * 0.12, 8, 24)), accent, 0, headR * 0.12, 0, head);
@@ -198,7 +198,7 @@ function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.O
       break;
     }
     case 'bella': {
-      // Krone: Ring + Zacken
+      // Crown: ring + spikes
       const ring = b.mesh(b.geo(new THREE.CylinderGeometry(headR * 0.62, headR * 0.7, headR * 0.35, 12, 1, true)), gold, 0, headR * 0.95, 0, head);
       ring.material = gold;
       const spikeGeo = b.geo(new THREE.ConeGeometry(headR * 0.14, headR * 0.4, 4));
@@ -212,7 +212,7 @@ function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.O
       break;
     }
     case 'brutus': {
-      // Panzerhelm mit zwei Hörnern
+      // Armored helmet with two horns
       const helm = b.mesh(b.geo(new THREE.SphereGeometry(headR * 1.12, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)), accent, 0, headR * 0.02, 0, head);
       helm.material = b.mat({ color: character.accent, roughness: 0.5, metalness: 0.2 }, true);
       const rim = b.mesh(b.geo(new THREE.TorusGeometry(headR * 1.05, headR * 0.09, 8, 24)), gold, 0, headR * 0.1, 0, head);
@@ -225,7 +225,7 @@ function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.O
       break;
     }
     case 'pip': {
-      // Pilzkappe mit weißen Punkten
+      // Mushroom cap with white dots
       const cap = b.mesh(b.geo(new THREE.SphereGeometry(headR * 1.35, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)), color, 0, headR * 0.2, 0, head);
       cap.scale.y = 0.75;
       const dotGeo = b.geo(new THREE.SphereGeometry(headR * 0.22, 8, 6));
@@ -243,7 +243,7 @@ function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.O
       break;
     }
     case 'shelly': {
-      // Kapuze (Panzer wird am Körper gebaut)
+      // Hood (shell is built on the body)
       const hood = b.mesh(b.geo(new THREE.SphereGeometry(headR * 1.12, 18, 12, Math.PI * 0.2, Math.PI * 1.6, 0, Math.PI * 0.72)), color, 0, headR * 0.02, 0, head);
       hood.rotation.y = -Math.PI / 2;
       const brim = b.mesh(b.geo(new THREE.TorusGeometry(headR * 0.9, headR * 0.08, 6, 24, Math.PI * 1.3)), accent, 0, headR * 0.15, 0, head);
@@ -251,7 +251,7 @@ function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.O
       break;
     }
     case 'ember': {
-      // Flammen-Frisur
+      // Flame hairstyle
       const flameGeo = b.geo(new THREE.ConeGeometry(headR * 0.28, headR * 0.9, 6));
       const flameMat = b.mat({ color: 0xff8f00, emissive: 0xff5722, emissiveIntensity: 0.9, roughness: 0.6 });
       const flameMat2 = b.mat({ color: 0xffd740, emissive: 0xffab00, emissiveIntensity: 0.9, roughness: 0.6 });
@@ -272,7 +272,7 @@ function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.O
       break;
     }
     case 'frost': {
-      // Zipfelmütze
+      // Nightcap / pointed hat
       const cone = b.mesh(b.geo(new THREE.ConeGeometry(headR * 1.05, headR * 1.6, 14)), accent, 0, headR * 1.0, 0, head);
       cone.rotation.z = -0.25;
       cone.position.x = headR * 0.2;
@@ -283,7 +283,7 @@ function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.O
     }
     case 'rocco':
     default: {
-      // Klassische Schirmmütze mit Emblem
+      // Classic peaked cap with emblem
       const cap = b.mesh(b.geo(new THREE.SphereGeometry(headR * 1.06, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)), color, 0, headR * 0.05, 0, head);
       cap.scale.y = 0.9;
       const brim = b.mesh(b.geo(new THREE.CylinderGeometry(headR * 1.0, headR * 1.0, headR * 0.08, 16, 1, false, -Math.PI * 0.45, Math.PI * 0.9)), color, 0, headR * 0.12, headR * 0.12, head);
@@ -298,7 +298,7 @@ function buildHat(b: Builder, id: string, character: CharacterDef, head: THREE.O
 }
 
 /**
- * Baut ein komplettes Kart-Modell für den gegebenen Charakter.
+ * Builds a complete kart model for the given character.
  */
 export function buildKartModel(character: CharacterDef): KartModel {
   const b = new Builder();
@@ -308,7 +308,7 @@ export function buildKartModel(character: CharacterDef): KartModel {
   body.name = 'body';
   root.add(body);
 
-  // --- Materialien ------------------------------------------------------
+  // --- Materials ------------------------------------------------------
   const paintMat = b.mat({ color: character.color, roughness: 0.38, metalness: 0.15 }, true);
   const accentMat = b.mat({ color: character.accent, roughness: 0.45, metalness: 0.2 }, true);
   const darkMat = b.mat({ color: 0x24262b, roughness: 0.8, metalness: 0.1 });
@@ -321,34 +321,34 @@ export function buildKartModel(character: CharacterDef): KartModel {
   const taillightMat = b.mat({ color: 0xff1744, emissive: 0xff1744, emissiveIntensity: 1.2, roughness: 0.4 });
 
   // --- Chassis ----------------------------------------------------------
-  // Hauptwanne
+  // Main tub
   const tub = b.mesh(b.box(0.98, 0.3, 1.75, 0.09), paintMat, 0, 0.42, -0.05, body);
   tub.name = 'tub';
-  // Nase (leicht abfallend)
+  // Nose (slightly sloped)
   const nose = b.mesh(b.box(0.72, 0.24, 0.62, 0.09), paintMat, 0, 0.42, 0.98, body);
   nose.rotation.x = 0.12;
-  // Motorhaube-Erhöhung vor dem Cockpit
+  // Hood bulge in front of the cockpit
   b.mesh(b.box(0.6, 0.12, 0.5, 0.05), paintMat, 0, 0.6, 0.45, body);
-  // Cockpit-Einsatz (dunkel)
+  // Cockpit insert (dark)
   b.mesh(b.box(0.62, 0.08, 0.8, 0.03), darkMat, 0, 0.58, -0.15, body);
-  // Seitenkästen (Akzent)
+  // Side pods (accent)
   for (const s of [-1, 1]) {
     b.mesh(b.box(0.26, 0.2, 0.6, 0.06), accentMat, s * 0.58, 0.36, 0.02, body);
-    // Streifen auf der Wanne
+    // Stripe on the tub
     b.mesh(b.box(0.08, 0.02, 1.5, 0.01), accentMat, s * 0.34, 0.575, 0.05, body);
   }
-  // Frontspoiler
+  // Front spoiler
   b.mesh(b.box(1.3, 0.09, 0.26, 0.04), accentMat, 0, 0.2, 1.1, body);
   b.mesh(b.box(0.14, 0.16, 0.2, 0.03), darkMat, 0, 0.3, 1.16, body);
-  // Heckflügel
+  // Rear wing
   const wing = b.mesh(b.box(1.25, 0.06, 0.32, 0.03), accentMat, 0, 0.88, -0.98, body);
   wing.rotation.x = -0.18;
   for (const s of [-1, 1]) {
     b.mesh(b.box(0.06, 0.34, 0.1, 0.02), darkMat, s * 0.42, 0.7, -0.98, body);
   }
-  // Heckblende
+  // Rear panel
   b.mesh(b.box(0.9, 0.22, 0.18, 0.05), darkMat, 0, 0.4, -0.92, body);
-  // Auspuffrohre (Chrom)
+  // Exhaust pipes (chrome)
   const exhausts: THREE.Object3D[] = [];
   const pipeGeo = b.geo(new THREE.CylinderGeometry(0.055, 0.05, 0.4, 12, 1, true));
   for (const s of [-1, 1]) {
@@ -359,11 +359,11 @@ export function buildKartModel(character: CharacterDef): KartModel {
     body.add(tip);
     exhausts.push(tip);
   }
-  // Nummernschild
+  // License plate
   const plate = b.mesh(b.geo(new THREE.PlaneGeometry(0.34, 0.25)), b.mat({ map: getPlateTexture(kartNumber(character), character.accent), roughness: 0.6 }), 0, 0.44, 1.3, body);
   plate.rotation.x = -0.12;
   plate.castShadow = false;
-  // Scheinwerfer
+  // Headlights
   const lightGeo = b.geo(new THREE.SphereGeometry(0.065, 10, 8));
   for (const s of [-1, 1]) {
     const hl = b.mesh(lightGeo, headlightMat, s * 0.26, 0.5, 1.26, body);
@@ -372,11 +372,11 @@ export function buildKartModel(character: CharacterDef): KartModel {
     const tl = b.mesh(b.box(0.14, 0.06, 0.03, 0.01), taillightMat, s * 0.34, 0.5, -1.02, body);
     tl.castShadow = false;
   }
-  // Sitz
+  // Seat
   b.mesh(b.box(0.5, 0.12, 0.44, 0.05), seatMat, 0, 0.6, -0.35, body);
   const backrest = b.mesh(b.box(0.52, 0.42, 0.12, 0.05), seatMat, 0, 0.8, -0.6, body);
   backrest.rotation.x = -0.15;
-  // Lenkrad
+  // Steering wheel
   const steeringWheel = new THREE.Group();
   steeringWheel.position.set(0, 0.8, 0.22);
   steeringWheel.rotation.x = -0.9;
@@ -388,11 +388,11 @@ export function buildKartModel(character: CharacterDef): KartModel {
   const spokeB = b.mesh(spokeGeo, chromeMat, 0, 0, 0, steeringWheel);
   spokeB.rotation.z = -0.3;
   b.mesh(b.geo(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12)), accentMat, 0, 0, 0, steeringWheel).rotation.x = Math.PI / 2;
-  // Lenksäule
+  // Steering column
   const column = b.mesh(b.geo(new THREE.CylinderGeometry(0.025, 0.025, 0.35, 8)), chromeMat, 0, 0.66, 0.36, body);
   column.rotation.x = 0.9;
 
-  // --- Räder -----------------------------------------------------------
+  // --- Wheels -----------------------------------------------------------
   const rearR = 0.32;
   const frontR = 0.28;
   const steerL = new THREE.Object3D();
@@ -409,14 +409,14 @@ export function buildKartModel(character: CharacterDef): KartModel {
   rl.position.set(-0.66, rearR, -0.72);
   rr.position.set(0.66, rearR, -0.72);
   root.add(rl, rr);
-  // Achsen
+  // Axles
   const axleGeo = b.geo(new THREE.CylinderGeometry(0.035, 0.035, 1.25, 8));
   const axleF = b.mesh(axleGeo, chromeMat, 0, frontR, 0.72, body);
   axleF.rotation.z = Math.PI / 2;
   const axleB = b.mesh(axleGeo, chromeMat, 0, rearR, -0.72, body);
   axleB.rotation.z = Math.PI / 2;
 
-  // --- Fahrer ----------------------------------------------------------
+  // --- Driver ----------------------------------------------------------
   const driver = new THREE.Group();
   driver.name = 'driver';
   driver.position.set(0, 0.62, -0.32);
@@ -425,22 +425,22 @@ export function buildKartModel(character: CharacterDef): KartModel {
   const torsoMat = b.mat({ color: character.color, roughness: 0.6 }, true);
   const torso = b.mesh(b.box(0.44, 0.44, 0.3, 0.12), torsoMat, 0, 0.26, 0, driver);
   torso.rotation.x = -0.1;
-  // Brust-Emblem
+  // Chest emblem
   b.mesh(b.geo(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 12)), accentMat, 0, 0.3, 0.16, driver).rotation.x = Math.PI / 2;
-  // Beine (kurz, unter dem Armaturenbrett)
+  // Legs (short, under the dashboard)
   const legGeo = b.geo(new THREE.CapsuleGeometry(0.07, 0.35, 3, 8));
   for (const s of [-1, 1]) {
     const leg = b.mesh(legGeo, darkMat, s * 0.13, 0.12, 0.28, driver);
     leg.rotation.x = Math.PI / 2 - 0.35;
   }
-  // Kopf
+  // Head
   const headR = 0.26;
   const head = new THREE.Group();
   head.name = 'head';
   head.position.set(0, 0.62 + headR * 0.55, 0.02);
   driver.add(head);
   b.mesh(b.geo(new THREE.SphereGeometry(headR, 22, 16)), skinMat, 0, 0, 0, head);
-  // Augen (groß, freundlich)
+  // Eyes (large, friendly)
   const eyeGeo = b.geo(new THREE.SphereGeometry(headR * 0.3, 12, 10));
   const pupilGeo = b.geo(new THREE.SphereGeometry(headR * 0.14, 10, 8));
   const glintGeo = b.geo(new THREE.SphereGeometry(headR * 0.05, 6, 6));
@@ -454,18 +454,18 @@ export function buildKartModel(character: CharacterDef): KartModel {
     const glint = b.mesh(glintGeo, whiteMat, s * headR * 0.36 + headR * 0.05, headR * 0.16, headR * 1.03, head);
     glint.castShadow = false;
   }
-  // Mund
+  // Mouth
   const mouth = b.mesh(b.geo(new THREE.TorusGeometry(headR * 0.18, headR * 0.035, 6, 12, Math.PI)), blackMat, 0, -headR * 0.28, headR * 0.92, head);
   mouth.rotation.z = Math.PI;
   mouth.castShadow = false;
-  // Ohren
+  // Ears
   const earGeo = b.geo(new THREE.SphereGeometry(headR * 0.18, 8, 6));
   for (const s of [-1, 1]) {
     b.mesh(earGeo, skinMat, s * headR * 0.98, 0, 0, head);
   }
   buildHat(b, character.id, character, head, headR);
 
-  // Panzer für Shelly (auf dem Rücken)
+  // Shell for Shelly (on the back)
   if (character.id === 'shelly') {
     const shellMat = b.mat({ color: character.accent, roughness: 0.4, metalness: 0.15 }, true);
     const shell = b.mesh(b.geo(new THREE.SphereGeometry(0.3, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55)), shellMat, 0, 0.25, -0.2, driver);
@@ -475,7 +475,7 @@ export function buildKartModel(character: CharacterDef): KartModel {
     rim.rotation.x = 0.2;
   }
 
-  // Arme zum Lenkrad (mit Handschuhen)
+  // Arms to the steering wheel (with gloves)
   const shoulderL = new THREE.Vector3(-0.24, 0.42, 0.05);
   const shoulderR = new THREE.Vector3(0.24, 0.42, 0.05);
   const handL = new THREE.Vector3(-0.13, 0.26, 0.5);
@@ -487,7 +487,7 @@ export function buildKartModel(character: CharacterDef): KartModel {
   b.mesh(gloveGeo, whiteMat, handL.x, handL.y, handL.z, driver);
   b.mesh(gloveGeo, whiteMat, handR.x, handR.y, handR.z, driver);
 
-  // --- Stern / Flash ----------------------------------------------------
+  // --- Star / Flash ----------------------------------------------------
   let starActive = false;
   let flash = 0;
   const tmpColor = new THREE.Color();
@@ -516,7 +516,7 @@ export function buildKartModel(character: CharacterDef): KartModel {
     }
   };
 
-  // Emissive-Grundwerte merken (Scheinwerfer, Flammen etc. sollen nach dem Flash zurückkehren)
+  // Remember base emissive values (headlights, flames etc. should return after the flash)
   const baseEmissive = b.flashable.map((m) => ({ color: m.emissive.clone(), intensity: m.emissiveIntensity }));
   const restoreBase = (): void => {
     for (let i = 0; i < b.flashable.length; i++) {
@@ -556,7 +556,7 @@ export function buildKartModel(character: CharacterDef): KartModel {
   return model;
 }
 
-/** Kart-Nummer = Index in der Charakterliste (1-basiert), sonst 8 */
+/** Kart number = index in the character list (1-based), otherwise 8 */
 function kartNumber(character: CharacterDef): number {
   const idx = CHARACTERS.findIndex((c) => c.id === character.id);
   return idx >= 0 ? idx + 1 : 8;

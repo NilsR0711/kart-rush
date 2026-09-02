@@ -1,8 +1,8 @@
 /**
- * Kleine DOM-Hilfsfunktionen – halten die Screens lesbar.
+ * Small DOM helper functions – keep the screens readable.
  */
 
-/** Erzeugt ein Element mit optionaler Klasse und Textinhalt. */
+/** Creates an element with an optional class and text content. */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
@@ -14,31 +14,31 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** Parst einen SVG-String zu einem SVG-Element. */
+/** Parses an SVG string into an SVG element. */
 export function svg(markup: string): SVGSVGElement {
   const tpl = document.createElement('template');
   tpl.innerHTML = markup.trim();
   const node = tpl.content.firstElementChild;
   if (!(node instanceof SVGSVGElement)) {
-    throw new Error('svg(): Markup enthält kein <svg>-Element');
+    throw new Error('svg(): markup does not contain an <svg> element');
   }
   return node;
 }
 
-/** Setzt Textinhalt nur, wenn er sich geändert hat (vermeidet Layout-Arbeit). */
+/** Sets text content only if it has changed (avoids layout work). */
 export function setText(node: Text, value: string): void {
   if (node.data !== value) node.data = value;
 }
 
-/** Klasse abhängig von einem Booleschen Wert setzen. */
+/** Sets a class depending on a boolean value. */
 export function toggleClass(node: Element, className: string, on: boolean): void {
   if (node.classList.contains(className) !== on) node.classList.toggle(className, on);
 }
 
-/** Startet eine CSS-Animation neu, indem die Klasse entfernt und wieder gesetzt wird. */
+/** Restarts a CSS animation by removing the class and re-adding it. */
 export function replayAnimation(node: HTMLElement, className: string): void {
   node.classList.remove(className);
-  // Reflow erzwingen, damit die Animation neu startet
+  // Force a reflow so the animation restarts
   void node.offsetWidth;
   node.classList.add(className);
 }
@@ -46,5 +46,5 @@ export function replayAnimation(node: HTMLElement, className: string): void {
 export const clamp = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/** Promise, die nach `ms` Millisekunden aufgelöst wird. */
+/** Promise that resolves after `ms` milliseconds. */
 export const wait = (ms: number): Promise<void> => new Promise((resolve) => window.setTimeout(resolve, ms));

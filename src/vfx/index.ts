@@ -1,7 +1,7 @@
 /**
- * VFX-Modul – öffentliche Exporte.
+ * VFX module – public exports.
  *
- * Renderer-Setup (vom Orchestrator):
+ * Renderer setup (by the orchestrator):
  *   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
  *   renderer.toneMapping = THREE.ACESFilmicToneMapping;
  *   renderer.toneMappingExposure = 1.05;
@@ -9,12 +9,12 @@
  *   renderer.shadowMap.enabled = true;
  *   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
  *
- * Frame-Ablauf:
- *   kartVisuals.update(dt, elapsed)  → Modell-Animation
- *   particles.update(dt, camera)     → Emission + Simulation
+ * Frame flow:
+ *   kartVisuals.update(dt, elapsed)  → model animation
+ *   particles.update(dt, camera)     → emission + simulation
  *   cameraRig.update(dt, lookBack)
  *   postfx.setBoost(cameraRig.boostIntensity)
- *   postfx.render(dt)                → statt renderer.render()
+ *   postfx.render(dt)                → instead of renderer.render()
  */
 export { buildKartModel } from './KartModelFactory';
 export type { KartModel } from './KartModelFactory';

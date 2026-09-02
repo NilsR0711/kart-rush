@@ -1,6 +1,6 @@
 /**
- * Straßen-Meshes: Fahrbahn-Ribbon, Seitenschürzen, Randsteine, Banden,
- * Start-/Ziellinie mit Torbogen und leuchtende Boost-Pads.
+ * Road meshes: driving-surface ribbon, side skirts, curbs, barriers,
+ * start/finish line with an arch gate, and glowing boost pads.
  */
 import * as THREE from 'three';
 import type { BoostPad, TrackTheme } from '../core/types';
@@ -9,41 +9,41 @@ import { paletteFor } from './palette';
 import { TrackSampler, createTrackSample, wrapT } from './spatial';
 import type { TrackTextures } from './textures';
 
-/** Länge einer Asphalt-Kachel entlang der Strecke (Meter) */
+/** Length of an asphalt tile along the track (meters) */
 const ASPHALT_TILE = 9;
-/** Höhe der Straße über der Mittellinie (kleiner Versatz gegen Terrain) */
+/** Height of the road above the centerline (small offset against terrain) */
 const ROAD_LIFT = 0.0;
 
 export interface RoadBuild {
   group: THREE.Group;
   boostPads: BoostPad[];
-  /** Zeit-Uniform der Boost-Pads (im update erhöhen) */
+  /** Time uniform of the boost pads (increment in update) */
   boostTime: THREE.IUniform<number>;
-  /** Für dispose */
+  /** For dispose */
   geometries: THREE.BufferGeometry[];
   materials: THREE.Material[];
-  /** Neon-Materialien (Nacht) zum Pulsieren */
+  /** Neon materials (night) to pulse */
   emissiveMaterials: THREE.MeshStandardMaterial[];
 }
 
 interface StripOptions {
-  /** Parameter der Ringe (aufsteigend, dürfen >1 oder <0 sein) */
+  /** Ring parameters (ascending, may be >1 or <0) */
   ts: number[];
   latA: (t: number, hw: number) => number;
   latB: (t: number, hw: number) => number;
   liftA?: number;
   liftB?: number;
-  /** UV: u über die Breite (0..1 * uScale), v entlang in Metern / vTile */
+  /** UV: u across the width (0..1 * uScale), v along in meters / vTile */
   uScale?: number;
   vTile?: number;
-  /** Segmente überspringen (z. B. Lücke) */
+  /** Skip segments (e.g. gap) */
   skip?: (t0: number, t1: number) => boolean;
-  /** Normale: 'surface' (Streckennormale) oder 'outward' (seitlich) */
+  /** Normal: 'surface' (track normal) or 'outward' (lateral) */
   normalMode?: 'surface' | 'outwardA' | 'outwardB' | 'up';
 }
 
 /**
- * Generischer Streifen entlang der Strecke: pro Ring zwei Vertices (A links, B rechts).
+ * Generic strip along the track: two vertices per ring (A left, B right).
  */
 function buildStrip(sampler: TrackSampler, o: StripOptions): THREE.BufferGeometry {
   const n = o.ts.length;
@@ -101,7 +101,7 @@ function buildStrip(sampler: TrackSampler, o: StripOptions): THREE.BufferGeometr
   return g;
 }
 
-/** Parameterliste für einen Abschnitt [t0, t1] mit ungefähr `spacing` Metern Abstand. */
+/** Parameter list for a section [t0, t1] spaced about `spacing` meters apart. */
 function rangeTs(sampler: TrackSampler, t0: number, t1: number, spacing: number): number[] {
   const meters = (t1 - t0) * sampler.length;
   const steps = Math.max(1, Math.ceil(meters / spacing));
@@ -110,11 +110,11 @@ function rangeTs(sampler: TrackSampler, t0: number, t1: number, spacing: number)
   return ts;
 }
 
-/** Zusammenhängende Index-Bereiche, in denen `pred` gilt (zyklisch). */
+/** Contiguous index ranges where `pred` holds (cyclic). */
 function runs(count: number, pred: (i: number) => boolean, minLen: number): Array<[number, number]> {
   const result: Array<[number, number]> = [];
   let start = -1;
-  // Startpunkt so wählen, dass wir nicht mitten in einem Lauf beginnen
+  // Choose the start point so we don't begin in the middle of a run
   let offset = 0;
   while (offset < count && pred(offset)) offset++;
   if (offset >= count) return [[0, count]];
@@ -150,7 +150,7 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
   };
   const skipGap = (t0: number, t1: number): boolean => gap !== undefined && (inGap((t0 + t1) * 0.5) || inGap(t0 + 1e-4) || inGap(t1 - 1e-4));
 
-  // --- Fahrbahn ---
+  // --- Driving surface ---
   const segs = count / 2;
   const roadTs: number[] = [];
   for (let i = 0; i <= segs; i++) roadTs.push(i / segs);
@@ -173,7 +173,7 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
   road.name = 'Asphalt';
   group.add(road);
 
-  // --- Seitenschürzen (verdecken Terrain-Kanten) ---
+  // --- Side skirts (hide terrain edges) ---
   const skirtMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.asphalt).multiplyScalar(0.75), roughness: 1 });
   materials.push(skirtMat);
   for (const side of [-1, 1] as const) {
@@ -192,13 +192,13 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
     group.add(m);
   }
 
-  // --- Randsteine in Kurven ---
+  // --- Curbs in curves ---
   const curbThreshold = 1 / 75;
   const curbRuns = runs(count, (i) => Math.abs(sampler.curvature[i]) > curbThreshold && !inGap(i / count), 30);
   const curbMat = new THREE.MeshStandardMaterial({ map: tex.curb, roughness: 0.7 });
   materials.push(curbMat);
   for (const [a, b] of curbRuns) {
-    // Randsteine auf beiden Seiten, leicht angehoben, mit kleiner Abschrägung nach außen
+    // Curbs on both sides, slightly raised, with a small outward bevel
     const ts = rangeTs(sampler, a / count, b / count, 1.2);
     for (const side of [-1, 1] as const) {
       const top = buildStrip(sampler, {
@@ -208,9 +208,9 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
         liftA: 0.02,
         liftB: 0.11,
         uScale: 1,
-        vTile: 4, // rot/weiß je 2 m
+        vTile: 4, // red/white every 2 m
       });
-      // UVs: u entlang der Strecke (Textur wiederholt sich in U), v über die Breite
+      // UVs: u along the track (texture repeats in U), v across the width
       swapUv(top);
       geometries.push(top);
       const bevel = buildStrip(sampler, {
@@ -231,7 +231,7 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
     }
   }
 
-  // --- Banden / Leitplanken ---
+  // --- Barriers / guardrails ---
   const barrierMat = new THREE.MeshStandardMaterial({
     map: tex.barrier,
     roughness: 0.6,
@@ -244,7 +244,7 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
   materials.push(barrierMat);
   if (theme === 'night') emissiveMaterials.push(barrierMat);
   const barrierTs = rangeTs(sampler, 0, 1, 2.5);
-  // Banden nicht direkt an der Schlucht (die Kante bleibt frei)
+  // No barriers directly at the ravine (the edge stays clear)
   const barrierSkip = (t0: number, t1: number): boolean => {
     if (!gap) return false;
     const pad = 10 / L;
@@ -269,7 +269,7 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
     m.receiveShadow = true;
     group.add(m);
   }
-  // Pfosten
+  // Posts
   const postGeo = new THREE.BoxGeometry(0.22, 1.05, 0.22);
   geometries.push(postGeo);
   const postMat = new THREE.MeshStandardMaterial({ color: theme === 'night' ? 0x30323c : 0x6a6d75, roughness: 0.6, metalness: 0.4 });
@@ -301,7 +301,7 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
   posts.receiveShadow = true;
   group.add(posts);
 
-  // --- Start-/Ziellinie ---
+  // --- Start/finish line ---
   const lineHalf = 2.2 / L;
   const lineGeo = buildStrip(sampler, {
     ts: rangeTs(sampler, -lineHalf, lineHalf, 1),
@@ -310,7 +310,7 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
     liftA: 0.03,
     liftB: 0.03,
   });
-  // v soll 0..1 über die Linienlänge sein
+  // v should be 0..1 over the line length
   normalizeV(lineGeo);
   geometries.push(lineGeo);
   const lineMat = new THREE.MeshStandardMaterial({ map: tex.checker, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -319,10 +319,10 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
   line.receiveShadow = true;
   group.add(line);
 
-  // --- Torbogen ---
+  // --- Arch gate ---
   group.add(buildStartGate(sampler, theme, tex, geometries, materials, emissiveMaterials));
 
-  // --- Boost-Pads ---
+  // --- Boost pads ---
   const boostTime: THREE.IUniform<number> = { value: 0 };
   const boostMat = createBoostPadMaterial(boostTime, theme);
   materials.push(boostMat);
@@ -346,7 +346,7 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
     boostPads.push({
       position: s.position.clone(),
       direction: s.tangent.clone(),
-      // x = halbe Breite quer zur Fahrtrichtung, y = halbe Länge entlang der Fahrtrichtung
+      // x = half width across the driving direction, y = half length along the driving direction
       halfSize: new THREE.Vector2(s.halfWidth * 0.6, padHalfLen),
     });
   }
@@ -354,7 +354,7 @@ export function buildRoad(sampler: TrackSampler, layout: TrackLayout, theme: Tra
   return { group, boostPads, boostTime, geometries, materials, emissiveMaterials };
 }
 
-/** Tauscht u/v (für Texturen, die sich entlang der Strecke wiederholen). */
+/** Swaps u/v (for textures that repeat along the track). */
 function swapUv(g: THREE.BufferGeometry): void {
   const uv = g.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) {
@@ -365,7 +365,7 @@ function swapUv(g: THREE.BufferGeometry): void {
   uv.needsUpdate = true;
 }
 
-/** Skaliert v auf 0..1 über den gesamten Streifen. */
+/** Scales v to 0..1 over the whole strip. */
 function normalizeV(g: THREE.BufferGeometry): void {
   const uv = g.getAttribute('uv') as THREE.BufferAttribute;
   let max = 0;
@@ -375,7 +375,7 @@ function normalizeV(g: THREE.BufferGeometry): void {
   uv.needsUpdate = true;
 }
 
-/** Leuchtende Chevron-Fläche mit scrollendem Muster. */
+/** Glowing chevron surface with a scrolling pattern. */
 export function createBoostPadMaterial(time: THREE.IUniform<number>, theme: TrackTheme): THREE.ShaderMaterial {
   const colA = theme === 'night' ? new THREE.Color(0x00e5ff) : new THREE.Color(0xffa000);
   const colB = theme === 'night' ? new THREE.Color(0x7c4dff) : new THREE.Color(0xffe066);
@@ -398,11 +398,11 @@ export function createBoostPadMaterial(time: THREE.IUniform<number>, theme: Trac
       uniform vec3 uColA;
       uniform vec3 uColB;
       void main() {
-        // Chevrons: Spitze in Fahrtrichtung (v wächst entlang der Strecke)
+        // Chevrons: point in the driving direction (v grows along the track)
         float chev = vUv.y * 4.0 - abs(vUv.x - 0.5) * 2.2 - uTime * 2.5;
         float stripe = step(0.5, fract(chev));
         vec3 col = mix(uColA * 0.55, uColB, stripe);
-        // Rahmen
+        // Frame
         float edge = min(min(vUv.x, 1.0 - vUv.x) * 12.0, min(vUv.y, 1.0 - vUv.y) * 14.0);
         col = mix(uColB * 1.4, col, clamp(edge, 0.0, 1.0));
         gl_FragColor = vec4(col * 1.35, 1.0);
@@ -415,7 +415,7 @@ export function createBoostPadMaterial(time: THREE.IUniform<number>, theme: Trac
   });
 }
 
-/** Torbogen über der Startlinie mit Banner, Pfeilern und Fähnchen. */
+/** Arch gate over the start line with a banner, pillars, and pennants. */
 function buildStartGate(
   sampler: TrackSampler,
   theme: TrackTheme,
@@ -431,7 +431,7 @@ function buildStartGate(
   g.name = 'StartGate';
   g.position.copy(s.position);
   g.rotation.y = Math.atan2(s.tangent.x, s.tangent.z);
-  // Lokal: +Z = Fahrtrichtung, -X = rechts (siehe core/types: right = tangent × normal)
+  // Local: +Z = driving direction, -X = right (see core/types: right = tangent x normal)
 
   const pillarGeo = new THREE.CylinderGeometry(0.55, 0.7, 9, 12);
   const ringGeo = new THREE.TorusGeometry(0.62, 0.12, 8, 16);
@@ -475,7 +475,7 @@ function buildStartGate(
 
   const banner = new THREE.Mesh(bannerGeo, bannerMat);
   banner.position.set(0, 7.4, 0);
-  banner.rotation.y = Math.PI; // Vorderseite zeigt entgegen der Fahrtrichtung (zu den Fahrern)
+  banner.rotation.y = Math.PI; // Front faces against the driving direction (toward the drivers)
   g.add(banner);
 
   for (let k = -3; k <= 3; k++) {

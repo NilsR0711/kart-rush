@@ -1,16 +1,16 @@
 /**
- * CameraRig – Verfolgerkamera im Stil moderner Kart-Rennspiele.
+ * CameraRig – chase camera in the style of modern kart racing games.
  *
- * Modi:
- *  - chase:  hinter dem Kart, Blickrichtung folgt gedämpft dem Geschwindigkeits-
- *            vektor (beim Drift bleibt die Kamera außen, das Kart rutscht sichtbar
- *            seitlich), dynamisches FOV, Bodenkollision, Shake, Rückblick.
- *  - intro:  langsame Orbit-Fahrt um das Kart (Countdown), weiche Überblendung
- *            nach `setMode('chase')`.
- *  - finish: Orbit mit leichter Höhe nach dem Zieleinlauf.
- *  - free:   Kamera wird nicht angefasst (extern steuerbar).
+ * Modes:
+ *  - chase:  behind the kart, look direction damped-follows the velocity
+ *            vector (while drifting the camera stays on the outside, the kart visibly
+ *            slides sideways), dynamic FOV, ground collision, shake, look-back.
+ *  - intro:  slow orbit around the kart (countdown), smooth crossfade
+ *            into `setMode('chase')`.
+ *  - finish: orbit with slight height after crossing the finish line.
+ *  - free:   camera is left untouched (externally controllable).
  *
- * Keine Allokationen pro Frame – alle Vektoren sind Scratch-Instanzen.
+ * No per-frame allocations – all vectors are scratch instances.
  */
 import * as THREE from 'three';
 import type { IKart } from '../core/types';
@@ -35,11 +35,11 @@ export class CameraRig {
   private mode: CameraMode = 'chase';
   private groundQuery: ((pos: THREE.Vector3) => number) | null = null;
 
-  /** Gedämpfte horizontale Blickrichtung (Heading) */
+  /** Damped horizontal look direction (heading) */
   private readonly heading = new THREE.Vector3(0, 0, 1);
-  /** Gedämpfte Kameraposition */
+  /** Damped camera position */
   private readonly position = new THREE.Vector3();
-  /** Gedämpfter Look-at-Punkt */
+  /** Damped look-at point */
   private readonly lookAt = new THREE.Vector3();
   private initialized = false;
 
@@ -48,7 +48,7 @@ export class CameraRig {
   private boostAmt = 0;
   private wasLookBack = false;
 
-  /** Übergangs-Faktor 1 → 0 nach Moduswechsel in den Chase-Modus */
+  /** Transition factor 1 → 0 after switching modes into chase mode */
   private transition = 0;
   private orbitAngle = 0;
   private modeTime = 0;
@@ -86,7 +86,7 @@ export class CameraRig {
     );
   }
 
-  /** Aktuelle Boost-Intensität 0..1 – kann direkt an PostFX.setBoost() gegeben werden */
+  /** Current boost intensity 0..1 – can be passed directly to PostFX.setBoost() */
   get boostIntensity(): number {
     return this.boostAmt;
   }
@@ -100,7 +100,7 @@ export class CameraRig {
     this.initialized = false;
   }
 
-  /** Bodenhöhen-Abfrage (z. B. `(p) => track.surfaceAt(p).height`) – Kamera bleibt darüber */
+  /** Ground height query (e.g. `(p) => track.surfaceAt(p).height`) – camera stays above it */
   setGroundQuery(fn: ((pos: THREE.Vector3) => number) | null): void {
     this.groundQuery = fn;
   }
@@ -118,7 +118,7 @@ export class CameraRig {
   }
 
   shake(intensity: number, duration: number): void {
-    // Stärkerer Shake überschreibt, schwächerer verlängert höchstens
+    // A stronger shake overrides, a weaker one can at most extend it
     if (intensity >= this.shakeIntensity * (this.shakeTimer / Math.max(0.001, this.shakeDuration))) {
       this.shakeIntensity = intensity;
       this.shakeDuration = duration;
@@ -140,7 +140,7 @@ export class CameraRig {
     const s = kart.state;
     _kartPos.copy(s.position);
 
-    // Boost-Intensität (weich hoch, weich runter)
+    // Boost intensity (smooth up, smooth down)
     const boostTarget = s.boostTimer > 0 ? Math.min(1, (s.boostPower - 1) / 0.5 + 0.35) : 0;
     this.boostAmt += (boostTarget - this.boostAmt) * (1 - Math.exp(-dt * (boostTarget > this.boostAmt ? 10 : 3)));
 
@@ -174,25 +174,25 @@ export class CameraRig {
     const maxSpeed = PHYSICS.BASE_MAX_SPEED + PHYSICS.SPEED_STAT_BONUS;
     const speedNorm = THREE.MathUtils.clamp(Math.abs(s.speed) / maxSpeed, 0, 1.4);
 
-    // --- Heading: Forward gemischt mit Geschwindigkeitsrichtung ----------------
+    // --- Heading: forward blended with velocity direction ----------------
     _velDir.copy(s.velocity).setY(0);
     const velLen = _velDir.length();
     _tmp.copy(s.forward).setY(0).normalize();
     if (velLen > 2) {
       _velDir.divideScalar(velLen);
-      // Beim Drift folgt die Kamera stärker der tatsächlichen Bewegung → Kart rutscht seitlich
+      // While drifting the camera follows the actual movement more strongly → kart slides sideways
       const velWeight = s.isDrifting ? 0.75 : 0.35;
       _tmp.lerp(_velDir, velWeight).normalize();
     }
     if (s.speed < -1) _tmp.negate();
-    // Framerate-unabhängige Dämpfung; beim Drift träger, damit die Kamera außen bleibt
+    // Frame-rate independent damping; sluggish while drifting so the camera stays on the outside
     const headingSmooth = s.isDrifting ? CAMERA.SMOOTHING * 0.45 : CAMERA.SMOOTHING * 0.8;
     const hk = 1 - Math.exp(-dt * headingSmooth);
     this.heading.lerp(_tmp, hk);
     if (this.heading.lengthSq() < 1e-6) this.heading.copy(_tmp);
     this.heading.normalize();
 
-    // --- Rückblick: sofortiger Schnitt vor das Kart --------------------------
+    // --- Look-back: instant cut in front of the kart --------------------------
     if (lookBack) {
       _desired.copy(_kartPos).addScaledVector(this.heading, CAMERA.DISTANCE * 0.85).addScaledVector(UP, CAMERA.HEIGHT * 0.8);
       _look.copy(_kartPos).addScaledVector(this.heading, -CAMERA.LOOK_AHEAD).addScaledVector(UP, 0.8);
@@ -206,26 +206,26 @@ export class CameraRig {
       return;
     }
     if (this.wasLookBack) {
-      // Zurück zum Chase: ebenfalls harter Schnitt
+      // Back to chase: also a hard cut
       this.wasLookBack = false;
       this.position.copy(_kartPos).addScaledVector(this.heading, -CAMERA.DISTANCE).addScaledVector(UP, CAMERA.HEIGHT);
       this.lookAt.copy(_kartPos).addScaledVector(this.heading, CAMERA.LOOK_AHEAD);
     }
 
-    // --- Wunschposition -------------------------------------------------------
+    // --- Desired position -------------------------------------------------------
     const dist = CAMERA.DISTANCE * (1 + speedNorm * 0.12 + this.boostAmt * 0.25);
     const height = CAMERA.HEIGHT * (1 - this.boostAmt * 0.08);
     _desired.copy(_kartPos).addScaledVector(this.heading, -dist).addScaledVector(UP, height);
-    // Beim Drift leicht zur Kurvenaußenseite versetzen
+    // While drifting, offset slightly toward the outside of the curve
     _right.crossVectors(this.heading, UP).normalize();
     if (s.isDrifting) _desired.addScaledVector(_right, -s.driftDirection * 0.9);
 
-    // Übergangs-Faktor nach Intro/Finish (langsamere Verfolgung → weiche Überblendung)
+    // Transition factor after intro/finish (slower follow → smooth crossfade)
     this.transition = Math.max(0, this.transition - dt * 0.7);
     const smooth = CAMERA.SMOOTHING * THREE.MathUtils.lerp(1, 0.25, this.transition);
     const pk = 1 - Math.exp(-dt * smooth);
     this.position.lerp(_desired, pk);
-    // Vertikal etwas straffer, damit Sprünge nicht "nachfedern"
+    // A bit tighter vertically so jumps don't "bounce back"
     this.position.y += (_desired.y - this.position.y) * (1 - Math.exp(-dt * smooth * 0.6));
     this.clampToGround(this.position);
 
@@ -234,16 +234,16 @@ export class CameraRig {
     _look.y += Math.min(2.5, s.visual.hopHeight * 0.3);
     this.lookAt.lerp(_look, 1 - Math.exp(-dt * smooth * 1.5));
 
-    // --- Rollen in Kurven --------------------------------------------------
+    // --- Roll in turns --------------------------------------------------
     const rollTarget = (-s.steer * 0.025 - (s.isDrifting ? s.driftDirection * 0.03 : 0)) * Math.min(1, speedNorm * 1.5);
     this.roll += (rollTarget - this.roll) * (1 - Math.exp(-dt * 4));
 
-    // --- FOV: Geschwindigkeit + Boost ----------------------------------------
+    // --- FOV: speed + boost ----------------------------------------
     const fovTarget = CAMERA.FOV + speedNorm * 6 + this.boostAmt * CAMERA.BOOST_FOV_ADD;
     this.fov += (fovTarget - this.fov) * (1 - Math.exp(-dt * 6));
 
     this.camera.position.copy(this.position);
-    // Up-Vektor um die Blickachse rollen
+    // Roll the up vector around the look axis
     _tmp.subVectors(this.lookAt, this.position).normalize();
     this.camera.up.copy(UP).applyAxisAngle(_tmp, this.roll);
     this.camera.lookAt(this.lookAt);
@@ -255,7 +255,7 @@ export class CameraRig {
 
   private updateOrbit(dt: number, radius: number, height: number, speed: number, lookHeight: number): void {
     this.orbitAngle += dt * speed;
-    // Sanftes Ein-/Auspendeln des Radius
+    // Gentle in/out swaying of the radius
     const breathe = 1 + Math.sin(this.modeTime * 0.7) * 0.06;
     _desired.set(Math.cos(this.orbitAngle) * radius * breathe, height + Math.sin(this.modeTime * 0.5) * 0.4, Math.sin(this.orbitAngle) * radius * breathe).add(_kartPos);
     this.clampToGround(_desired);
@@ -264,7 +264,7 @@ export class CameraRig {
     _look.copy(_kartPos).addScaledVector(UP, lookHeight);
     this.lookAt.lerp(_look, pk);
     this.fov += (CAMERA.FOV - 8 - this.fov) * (1 - Math.exp(-dt * 3));
-    // Heading auf Kart-Forward halten, damit der Übergang in den Chase-Modus stimmt
+    // Keep heading aligned with kart forward so the transition into chase mode is correct
     const s = this.target!.state;
     _tmp.copy(s.forward).setY(0).normalize();
     this.heading.lerp(_tmp, pk).normalize();

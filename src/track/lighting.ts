@@ -1,32 +1,32 @@
 /**
- * Beleuchtung je Thema: Sonne mit Schatten (orthographische Schattenkamera,
- * die dem Spieler folgt), Hemisphären- und Umgebungslicht, Nebel, Hintergrund.
+ * Lighting per theme: sun with shadows (orthographic shadow camera that
+ * follows the player), hemisphere and ambient light, fog, background.
  */
 import * as THREE from 'three';
 import type { TrackTheme } from '../core/types';
 import { paletteFor } from './palette';
 
 export interface TrackLighting {
-  /** Enthält Sonne, Sonnen-Target, Hemi- und Ambient-Licht – der Szene hinzufügen. */
+  /** Contains sun, sun target, hemi and ambient light - add to the scene. */
   group: THREE.Group;
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
   ambient: THREE.AmbientLight;
   fog: THREE.Fog;
   background: THREE.Color;
-  /** Normalisierte Richtung zur Sonne */
+  /** Normalized direction to the sun */
   sunDirection: THREE.Vector3;
   /**
-   * Schattenkamera um eine Weltposition (z. B. Spieler-Kart) zentrieren.
-   * Sollte einmal pro Frame aufgerufen werden.
+   * Center the shadow camera on a world position (e.g. player kart).
+   * Should be called once per frame.
    */
   updateShadowTarget(position: THREE.Vector3): void;
   dispose(): void;
 }
 
-/** Halbe Kantenlänge des Schattenbereichs (Meter) */
+/** Half edge length of the shadow area (meters) */
 const SHADOW_HALF = 60;
-/** Abstand der Lichtquelle vom Ziel entlang der Sonnenrichtung */
+/** Distance of the light source from the target along the sun direction */
 const SUN_DISTANCE = 220;
 
 export function createTrackLighting(theme: TrackTheme): TrackLighting {
@@ -63,8 +63,8 @@ export function createTrackLighting(theme: TrackTheme): TrackLighting {
   const fog = new THREE.Fog(pal.fogColor, pal.fogNear, pal.fogFar);
   const background = new THREE.Color(pal.fogColor);
 
-  // Schattenkamera nur aktualisieren, wenn sich das Ziel merklich bewegt hat
-  // (verhindert Schatten-Flackern durch Sub-Texel-Verschiebungen).
+  // Only update the shadow camera when the target has moved noticeably
+  // (prevents shadow flicker from sub-texel shifts).
   const lastTarget = new THREE.Vector3(Infinity, Infinity, Infinity);
   const texel = (SHADOW_HALF * 2) / 2048;
   const snap = texel * 4;

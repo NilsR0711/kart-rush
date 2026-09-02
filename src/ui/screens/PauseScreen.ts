@@ -1,5 +1,5 @@
 /**
- * Pausemenü: abgedunkelter Hintergrund, drei Optionen, Escape = Weiter.
+ * Pause menu: darkened background, three options, Escape = Resume.
  */
 import { el } from '../dom';
 import { Screen, isBackKey, isConfirmKey, navDirection } from './Screen';

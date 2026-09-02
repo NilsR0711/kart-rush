@@ -1,17 +1,17 @@
 /**
- * Kleine Synthese-Bausteine für WebAudio: Rausch-Puffer, Hüllkurven, Töne.
- * Alles prozedural – es werden keine Samples geladen.
+ * Small synthesis building blocks for WebAudio: noise buffer, envelopes, tones.
+ * Everything is procedural – no samples are loaded.
  */
 
-/** MIDI-Notennummer → Frequenz in Hz */
+/** MIDI note number → frequency in Hz */
 export const midiToHz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
 
 const NOTE_OFFSETS: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-/** Notenname wie "C4", "F#3", "Bb2" → MIDI-Nummer */
+/** Note name like "C4", "F#3", "Bb2" → MIDI number */
 export function noteToMidi(name: string): number {
   const match = /^([A-G])([#b]?)(-?\d)$/.exec(name);
-  if (!match) throw new Error(`Ungültiger Notenname: ${name}`);
+  if (!match) throw new Error(`Invalid note name: ${name}`);
   const [, letter, accidental, octave] = match;
   const offset = NOTE_OFFSETS[letter] + (accidental === '#' ? 1 : accidental === 'b' ? -1 : 0);
   return (Number(octave) + 1) * 12 + offset;
@@ -19,7 +19,7 @@ export function noteToMidi(name: string): number {
 
 let noiseCache: WeakMap<BaseAudioContext, AudioBuffer> = new WeakMap();
 
-/** Zwei Sekunden weißes Rauschen – wird je AudioContext gecacht. */
+/** Two seconds of white noise – cached per AudioContext. */
 export function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
   let buf = noiseCache.get(ctx);
   if (buf) return buf;
@@ -31,7 +31,7 @@ export function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
   return buf;
 }
 
-/** Cache verwerfen (z. B. nach dispose eines Kontexts) */
+/** Discard the cache (e.g. after disposing a context) */
 export function resetNoiseCache(): void {
   noiseCache = new WeakMap();
 }
@@ -44,8 +44,8 @@ export interface Envelope {
 }
 
 /**
- * ADSR-Hüllkurve auf einen GainParam anwenden.
- * Gibt die Endzeit (nach Release) zurück, damit Quellen sauber gestoppt werden können.
+ * Applies an ADSR envelope to a GainParam.
+ * Returns the end time (after release) so sources can be stopped cleanly.
  */
 export function applyEnvelope(param: AudioParam, start: number, duration: number, peak: number, env: Envelope): number {
   const a = Math.max(0.001, env.attack);
@@ -65,20 +65,20 @@ export function applyEnvelope(param: AudioParam, start: number, duration: number
 export interface ToneOptions {
   type?: OscillatorType;
   frequency: number;
-  /** Ziel-Frequenz für Glide (optional) */
+  /** Target frequency for a glide (optional) */
   glideTo?: number;
   duration: number;
   gain: number;
   envelope?: Partial<Envelope>;
   detune?: number;
-  /** Optionaler Tiefpass in Hz */
+  /** Optional lowpass in Hz */
   lowpass?: number;
 }
 
 const DEFAULT_ENV: Envelope = { attack: 0.005, decay: 0.08, sustain: 0.6, release: 0.08 };
 
 /**
- * Einfacher Oszillator-Ton mit Hüllkurve, direkt an `destination` gehängt.
+ * Simple oscillator tone with an envelope, connected directly to `destination`.
  */
 export function playTone(ctx: BaseAudioContext, destination: AudioNode, start: number, opts: ToneOptions): void {
   const osc = ctx.createOscillator();
@@ -115,7 +115,7 @@ export interface NoiseOptions {
   gain: number;
   filterType?: BiquadFilterType;
   frequency?: number;
-  /** Frequenz-Sweep-Ziel (optional) */
+  /** Frequency sweep target (optional) */
   sweepTo?: number;
   q?: number;
   envelope?: Partial<Envelope>;
@@ -123,7 +123,7 @@ export interface NoiseOptions {
 }
 
 /**
- * Gefiltertes Rauschen mit Hüllkurve (Snare, Whoosh, Explosion, Reifen).
+ * Filtered noise with an envelope (snare, whoosh, explosion, tires).
  */
 export function playNoise(ctx: BaseAudioContext, destination: AudioNode, start: number, opts: NoiseOptions): void {
   const src = ctx.createBufferSource();
@@ -153,5 +153,5 @@ export function playNoise(ctx: BaseAudioContext, destination: AudioNode, start: 
   };
 }
 
-/** Leichte Zufallsvariation (±percent) für natürlichere Wiederholungen */
+/** Slight random variation (±percent) for more natural repetitions */
 export const vary = (value: number, percent: number): number => value * (1 + (Math.random() * 2 - 1) * percent);

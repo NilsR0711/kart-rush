@@ -1,6 +1,6 @@
 /**
- * Item-Slot oben links: runder Rahmen, Item-Icon, Roulette-Animation,
- * Pop beim Ergebnis, kleine Anzahl-Blase.
+ * Item slot, top left: round frame, item icon, roulette animation,
+ * a pop on the result, a small count bubble.
  */
 import type { ItemType } from '../../core/types';
 import { el, svg, replayAnimation, toggleClass, setText } from '../dom';
@@ -73,7 +73,7 @@ export class ItemSlot {
     window.clearInterval(this.rollTimer);
     this.slot.classList.remove('is-rolling');
     this.iconHolder.classList.remove('is-rolling');
-    // Erzwingt, dass das echte Item mit Pop angezeigt wird
+    // Forces the real item to be shown with a pop
     this.shownItem = null;
   }
 

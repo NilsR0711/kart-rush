@@ -1,6 +1,6 @@
 /**
- * AudioManager – komplette prozedurale Klanglandschaft (WebAudio, keine Samples).
- * Motor, SFX über den Event-Bus, Step-Sequencer-Musik, Busse und Kompressor.
+ * AudioManager – complete procedural soundscape (WebAudio, no samples).
+ * Engine, SFX via the event bus, step-sequencer music, buses and compressor.
  */
 import { events } from '../core/events';
 import { EngineSound, type EnginePlayerState } from './engine';
@@ -15,11 +15,11 @@ export interface Vec3Like {
   z: number;
 }
 
-/** Referenzabstand: darunter volle Lautstärke, darüber 1/d-Abfall */
+/** Reference distance: below this, full volume; above it, 1/d falloff */
 const REF_DISTANCE = 14;
-/** Ab hier ist nichts mehr zu hören */
+/** Beyond this, nothing is audible anymore */
 const MAX_DISTANCE = 140;
-/** Motor verstummt, wenn so lange kein update() kam (Menüs, Pause) */
+/** Engine falls silent if no update() has arrived for this long (menus, pause) */
 const ENGINE_IDLE_TIMEOUT_MS = 350;
 
 export class AudioManager {
@@ -48,11 +48,11 @@ export class AudioManager {
     this.watchdog = window.setInterval(() => this.checkEngineIdle(), 100);
   }
 
-  // -------------------------------------------------------------- Lebenszyklus
+  // -------------------------------------------------------------- Lifecycle
 
   /**
-   * AudioContext erzeugen bzw. fortsetzen. Muss aus einer Nutzergeste heraus
-   * gerufen werden; mehrfache Aufrufe sind unproblematisch.
+   * Creates or resumes the AudioContext. Must be called from within a user
+   * gesture; calling it multiple times is harmless.
    */
   async init(): Promise<void> {
     if (this.disposed) return;
@@ -89,7 +89,7 @@ export class AudioManager {
       try {
         await this.ctx.resume();
       } catch {
-        // Ohne Nutzergeste bleibt der Kontext pausiert – nächster Aufruf versucht es erneut.
+        // Without a user gesture the context stays suspended – the next call will try again.
       }
     }
   }
@@ -112,9 +112,9 @@ export class AudioManager {
     }
   }
 
-  // -------------------------------------------------------------- Motor
+  // -------------------------------------------------------------- Engine
 
-  /** Jeden Frame während des Rennens aufrufen. */
+  /** Call every frame during the race. */
   update(dt: number, player: EnginePlayerState): void {
     if (!this.engine) return;
     this.lastEngineUpdate = performance.now();
@@ -125,7 +125,7 @@ export class AudioManager {
     this.engine.update(dt, player);
   }
 
-  /** Motor explizit an-/ausschalten (z. B. bei Pause). */
+  /** Explicitly turn the engine on/off (e.g. on pause). */
   setEngineActive(active: boolean): void {
     this.engineActive = active;
     this.engine?.setActive(active);
@@ -140,20 +140,20 @@ export class AudioManager {
     }
   }
 
-  // -------------------------------------------------------------- Musik
+  // -------------------------------------------------------------- Music
 
   setMusic(theme: MusicThemeName | null): void {
     this.pendingTheme = theme;
     this.music?.play(theme);
   }
 
-  /** Letzte Runde: Musik schneller und höher */
+  /** Final lap: music faster and higher */
   setFinalLap(on: boolean): void {
     this.finalLap = on;
     this.music?.setFinalLap(on);
   }
 
-  // -------------------------------------------------------------- Lautstärke
+  // -------------------------------------------------------------- Volume
 
   setMuted(muted: boolean): void {
     this.muted = muted;
@@ -182,21 +182,21 @@ export class AudioManager {
     this.sfxBus.gain.setTargetAtTime(this.volumes.sfx, t, 0.03);
   }
 
-  // -------------------------------------------------------------- Räumlichkeit
+  // -------------------------------------------------------------- Spatialization
 
-  /** Hörerposition (Spielerkart / Kamera) für Abstandsdämpfung */
+  /** Listener position (player kart / camera) for distance attenuation */
   setListenerPosition(pos: Vec3Like): void {
     this.listener.x = pos.x;
     this.listener.y = pos.y;
     this.listener.z = pos.z;
   }
 
-  /** Kart-ID des Spielers – dessen Ereignisse sind immer voll hörbar. */
+  /** Player's kart ID – their events are always fully audible. */
   setPlayerKartId(id: string | null): void {
     this.playerKartId = id;
   }
 
-  /** Lautstärkefaktor 0..1 für ein Ereignis (einfaches 1/d-Modell). */
+  /** Volume factor 0..1 for an event (simple 1/d model). */
   private volumeFor(kartId?: string | null, position?: Vec3Like | null): number {
     if (kartId && this.playerKartId && kartId === this.playerKartId) return 1;
     if (position) {
@@ -207,7 +207,7 @@ export class AudioManager {
       if (d >= MAX_DISTANCE) return 0;
       return Math.min(1, REF_DISTANCE / Math.max(d, REF_DISTANCE));
     }
-    // Ohne Position: fremde Karts gedämpft, unbekannter Spieler voll
+    // Without a position: other karts attenuated, unknown player at full volume
     return kartId && this.playerKartId ? 0.5 : 1;
   }
 

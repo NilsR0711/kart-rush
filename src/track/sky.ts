@@ -1,7 +1,8 @@
 /**
- * Sky-Dome mit Gradient-Shader, Sonne/Mond, Sternen (Nacht) und Horizont-Dunst.
- * Der Dome folgt automatisch der Kamera: Im Vertex-Shader wird die Translation
- * der View-Matrix ignoriert und die Tiefe auf die Far-Plane gelegt (xyww).
+ * Sky dome with gradient shader, sun/moon, stars (night), and horizon haze.
+ * The dome automatically follows the camera: in the vertex shader, the
+ * translation of the view matrix is ignored and the depth is pinned to
+ * the far plane (xyww).
  */
 import * as THREE from 'three';
 import type { TrackTheme } from '../core/types';
@@ -39,31 +40,31 @@ float hash13(vec3 p) {
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
-  // Gradient: Boden -> Horizont -> Zenit
+  // Gradient: ground -> horizon -> zenith
   float upMix = smoothstep(0.0, 0.55, h);
   float downMix = smoothstep(0.0, -0.25, h);
   vec3 col = mix(uHorizon, uTop, upMix);
   col = mix(col, uBottom, downMix);
-  // Horizont-Dunst
+  // Horizon haze
   float haze = exp(-abs(h) * 9.0) * uHaze;
   col += uHorizon * haze * 0.35;
 
-  // Sonne / Mond
+  // Sun / moon
   float sd = dot(d, uSunDir);
   float disc = smoothstep(1.0 - uSunSize, 1.0 - uSunSize * 0.35, sd);
   float glow = pow(max(sd, 0.0), 48.0) * 0.55 + pow(max(sd, 0.0), 8.0) * 0.12;
   col += uSunColor * (disc * 1.4 + glow);
 
-  // Sterne (nur oberhalb des Horizonts, mit leichtem Funkeln)
+  // Stars (only above the horizon, with a slight twinkle)
   if (uStars > 0.0 && h > 0.02) {
     vec3 cell = floor(d * 140.0);
     float r = hash13(cell);
     float star = step(0.985, r);
     float tw = 0.6 + 0.4 * sin(uTime * 2.0 + r * 60.0);
-    // Sterne zum Horizont hin ausblenden
+    // Fade stars out toward the horizon
     star *= smoothstep(0.02, 0.2, h) * tw;
     col += vec3(star) * uStars * (0.7 + 0.3 * hash13(cell + 7.0));
-    // Milchstraßen-artiger Schleier
+    // Milky-Way-like haze band
     float band = exp(-pow(abs(d.x * 0.7 + d.y * 0.4), 2.0) * 12.0) * 0.08;
     col += vec3(0.35, 0.3, 0.6) * band * uStars;
   }
@@ -74,13 +75,13 @@ void main() {
 `;
 
 export interface SkyMesh extends THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
-  /** Uniform-Zugriff für Animation (uTime) */
+  /** Uniform access for animation (uTime) */
   readonly skyUniforms: {
     uTime: THREE.IUniform<number>;
   };
 }
 
-/** Erzeugt den Sky-Dome für ein Thema. Der Mesh muss nicht bewegt werden. */
+/** Creates the sky dome for a theme. The mesh does not need to be moved. */
 export function createSky(theme: TrackTheme): SkyMesh {
   const pal = paletteFor(theme);
   const sunDir = new THREE.Vector3(...pal.sunDir).normalize();

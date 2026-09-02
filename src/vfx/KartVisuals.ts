@@ -1,10 +1,10 @@
 /**
- * KartVisuals – überträgt den von der Physik befüllten `KartVisualState`
- * jeden Frame auf das Kart-Modell (Neigung, Hop, Spin, Räder, Fahrer, Stern,
- * Treffer-Blinken) und verwaltet den weichen Schatten-Blob am Boden.
+ * KartVisuals – applies the `KartVisualState` filled in by the physics
+ * to the kart model every frame (lean, hop, spin, wheels, driver, star,
+ * hit flash) and manages the soft shadow blob on the ground.
  *
- * Es werden keine Objekte pro Frame allokiert – alle Vektoren/Quaternionen
- * liegen als Scratch-Instanzen auf Modulebene.
+ * No objects are allocated per frame – all vectors/quaternions
+ * live as scratch instances at module level.
  */
 import * as THREE from 'three';
 import type { IKart } from '../core/types';
@@ -14,12 +14,12 @@ import type { KartModel } from './KartModelFactory';
 const _q = new THREE.Quaternion();
 const _v = new THREE.Vector3();
 
-/** Ab dieser Restdauer der Unverwundbarkeit gilt sie als Stern (Respawn-Schutz ist kürzer) */
+/** Above this remaining invincibility duration it counts as a star (respawn protection is shorter) */
 const STAR_THRESHOLD = 2.5;
 
 let shadowTexture: THREE.CanvasTexture | null = null;
 
-/** Radiale, weiche Schatten-Textur (einmalig) */
+/** Radial, soft shadow texture (created once) */
 function getShadowTexture(): THREE.CanvasTexture {
   if (shadowTexture) return shadowTexture;
   const size = 128;
@@ -42,7 +42,7 @@ export class KartVisuals {
   private readonly shadow: THREE.Mesh;
   private readonly shadowMat: THREE.MeshBasicMaterial;
 
-  // Gedämpfte Sekundärwerte
+  // Damped secondary values
   private driverLean = 0;
   private driverYaw = 0;
   private headTilt = 0;
@@ -59,7 +59,7 @@ export class KartVisuals {
     this.model = model;
     kart.group.add(model.root);
 
-    // Schatten-Blob
+    // Shadow blob
     this.shadowMat = new THREE.MeshBasicMaterial({
       map: getShadowTexture(),
       transparent: true,
@@ -73,7 +73,7 @@ export class KartVisuals {
     this.shadow.name = 'shadow-blob';
     kart.group.add(this.shadow);
 
-    // Treffer-Blinken
+    // Hit flash
     this.unsubscribers.push(
       events.on('kart:hit', (e) => {
         if (e.kartId === kart.id) this.hitFlashTimer = 0.7;
@@ -90,13 +90,13 @@ export class KartVisuals {
     const m = this.model;
     const k = 1 - Math.exp(-dt * 10);
 
-    // --- Fahrtrichtungs-Konvention der Physik erkennen ------------------
-    // Lokale Vorwärtsrichtung des Kart-Groups: forward in den Objektraum drehen.
+    // --- Detect the physics' forward-direction convention ------------------
+    // Local forward direction of the kart group: rotate forward into object space.
     _q.copy(s.quaternion).invert();
     _v.copy(s.forward).applyQuaternion(_q);
     m.root.rotation.y = _v.z < 0 ? Math.PI : 0;
 
-    // --- Root: Hop, Spin, Flip, Squash, Scale -----------------------------
+    // --- Root: hop, spin, flip, squash, scale -----------------------------
     m.root.rotation.y += vis.spinAngle;
     m.root.rotation.x = vis.flipAngle;
     m.root.position.y = vis.hopHeight;
@@ -104,7 +104,7 @@ export class KartVisuals {
     const sx = vis.scale * (1 + (1 - squash) * 0.35);
     m.root.scale.set(sx, vis.scale * squash, sx);
 
-    // --- Body: Lean / Pitch + Boost-Vibration ------------------------------
+    // --- Body: lean / pitch + boost vibration ------------------------------
     let lean = -vis.lean;
     let pitch = vis.pitch;
     let shakeX = 0;
@@ -120,7 +120,7 @@ export class KartVisuals {
     m.body.rotation.set(pitch, 0, lean);
     m.body.position.set(shakeX, shakeY, 0);
 
-    // --- Räder -------------------------------------------------------------
+    // --- Wheels -------------------------------------------------------------
     m.wheels.fl.rotation.x = vis.wheelSpin;
     m.wheels.fr.rotation.x = vis.wheelSpin;
     m.wheels.rl.rotation.x = vis.wheelSpin;
@@ -130,7 +130,7 @@ export class KartVisuals {
     m.steerPivots.r.rotation.y = -this.wheelTurn;
     m.steeringWheel.rotation.y = -this.wheelTurn * 2.2;
 
-    // --- Fahrer: lehnt sich in Kurven / Drifts ------------------------------
+    // --- Driver: leans into turns / drifts ------------------------------
     const driftLean = s.isDrifting ? s.driftDirection * 0.35 : 0;
     const targetLean = -(s.steer * 0.22 + driftLean);
     const targetYaw = -(s.steer * 0.35 + (s.isDrifting ? s.driftDirection * 0.6 : 0));
@@ -141,14 +141,14 @@ export class KartVisuals {
     m.driver.rotation.y = this.driverYaw * 0.4;
     m.head.rotation.z = this.headTilt;
     m.head.rotation.y = this.driverYaw;
-    // Leichtes Nicken bei Beschleunigung
+    // Slight nod under acceleration
     m.head.rotation.x = -vis.pitch * 0.6;
-    // Kopf wackelt bei Spin-Treffer
+    // Head wobbles on a spin hit
     if (s.stunTimer > 0 && s.stunKind === 'spin') {
       m.head.rotation.z += Math.sin(elapsed * 25) * 0.25;
     }
 
-    // --- Stern / Unverwundbarkeit / Treffer-Blinken -------------------------
+    // --- Star / invincibility / hit flash -------------------------
     if (s.invincibleTimer <= 0) {
       this.starFlag = false;
     } else if (s.invincibleTimer > STAR_THRESHOLD || (s.invincibleTimer > this.lastInvincible && s.invincibleTimer > STAR_THRESHOLD * 0.8)) {
@@ -164,12 +164,12 @@ export class KartVisuals {
       if (Math.sin(elapsed * 40) > 0) flash = 0.35 * Math.min(1, this.hitFlashTimer * 3);
     }
     if (!star && s.invincibleTimer > 0) {
-      // Respawn-Schutz: schnelles weißes Blinken
+      // Respawn protection: fast white flash
       flash = Math.max(flash, Math.sin(elapsed * 30) > 0 ? 0.3 : 0);
     }
     m.setColorFlash(flash);
 
-    // --- Schatten-Blob -----------------------------------------------------
+    // --- Shadow blob -----------------------------------------------------
     const h = Math.max(0, vis.hopHeight);
     const fade = 1 / (1 + h * 0.9);
     this.shadow.position.y = 0.03;

@@ -1,15 +1,15 @@
 /**
- * Prozedurale Meshes für alle Items (keine externen Assets).
- * Geometrien, Texturen und geteilte Materialien werden gecacht, damit
- * das ItemSystem viele Instanzen ohne Mehrkosten poolen kann.
+ * Procedural meshes for all items (no external assets).
+ * Geometries, textures and shared materials are cached so that
+ * ItemSystem can pool many instances without extra cost.
  *
- * Konvention: Der Ursprung jedes Meshes liegt an seiner Unterkante, damit
- * `position.y = Bodenhöhe` das Objekt sauber auf den Boden stellt.
+ * Convention: the origin of each mesh is at its bottom edge, so that
+ * `position.y = ground height` places the object cleanly on the ground.
  */
 import * as THREE from 'three';
 
 // ---------------------------------------------------------------------------
-// Cache für geteilte Ressourcen
+// Cache for shared resources
 // ---------------------------------------------------------------------------
 
 type Disposable = THREE.BufferGeometry | THREE.Material | THREE.Texture;
@@ -24,8 +24,8 @@ function cached<T extends Disposable>(key: string, make: () => T): T {
 }
 
 /**
- * Gibt alle gecachten Geometrien/Materialien/Texturen frei.
- * Nur beim kompletten Abbau der Szene aufrufen (ItemSystem.dispose()).
+ * Releases all cached geometries/materials/textures.
+ * Only call when tearing down the scene completely (ItemSystem.dispose()).
  */
 export function disposeItemMeshAssets(): void {
   for (const res of cache.values()) res.dispose();
@@ -33,8 +33,8 @@ export function disposeItemMeshAssets(): void {
 }
 
 /**
- * Erzeugt eine Canvas-Textur. Liefert `null`, wenn kein DOM vorhanden ist
- * (z. B. in Node-Tests) – die Materialien fallen dann auf reine Farben zurück.
+ * Creates a canvas texture. Returns `null` when no DOM is available
+ * (e.g. in Node tests) – the materials then fall back to plain colors.
  */
 function makeCanvasTexture(
   key: string,
@@ -66,13 +66,13 @@ function shadowed<T extends THREE.Object3D>(obj: T): T {
 }
 
 // ---------------------------------------------------------------------------
-// Banane
+// Banana
 // ---------------------------------------------------------------------------
 
 /**
- * Gebogener Bananenkörper: Kreisprofil wird entlang eines Kreisbogens geführt,
- * Radius in der Mitte dick, an den Enden dünn. Vertex-Farben färben die
- * Spitzen braun.
+ * Curved banana body: a circular profile is swept along a circular arc,
+ * thick radius in the middle, thin at the ends. Vertex colors tint the
+ * tips brown.
  */
 function buildBananaGeometry(): THREE.BufferGeometry {
   const segments = 28;
@@ -106,7 +106,7 @@ function buildBananaGeometry(): THREE.BufferGeometry {
 
     for (let j = 0; j <= ring; j++) {
       const phi = (j / ring) * Math.PI * 2;
-      // leicht fünfkantiges Profil wie bei einer echten Banane
+      // slightly pentagonal profile, like a real banana
       const r = profile * (1 + 0.07 * Math.cos(5 * phi));
       p.copy(center)
         .addScaledVector(n1, r * Math.cos(phi))
@@ -130,7 +130,7 @@ function buildBananaGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-/** Banane (gelb, braune Spitzen, kleiner Stiel). Ursprung an der Unterkante. */
+/** Banana (yellow, brown tips, small stem). Origin at the bottom edge. */
 export function createBananaMesh(): THREE.Group {
   const group = new THREE.Group();
   const geo = cached('banana.geo', buildBananaGeometry);
@@ -140,7 +140,7 @@ export function createBananaMesh(): THREE.Group {
   );
   group.add(shadowed(new THREE.Mesh(geo, mat)));
 
-  // Stiel am einen Ende
+  // Stem at one end
   const stemGeo = cached('banana.stem.geo', () => new THREE.CylinderGeometry(0.035, 0.05, 0.16, 8));
   const stemMat = cached('banana.stem.mat', () => new THREE.MeshStandardMaterial({ color: 0x4a2f0c, roughness: 0.8 }));
   const stem = shadowed(new THREE.Mesh(stemGeo, stemMat));
@@ -151,13 +151,13 @@ export function createBananaMesh(): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------
-// Panzer
+// Shell
 // ---------------------------------------------------------------------------
 
 function drawShellPattern(ctx: CanvasRenderingContext2D, size: number): void {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, size, size);
-  // Sechseck-Schuppen
+  // Hexagonal scales
   const r = size / 8;
   const h = Math.sqrt(3) * r;
   ctx.strokeStyle = 'rgba(0,0,0,0.45)';
@@ -176,7 +176,7 @@ function drawShellPattern(ctx: CanvasRenderingContext2D, size: number): void {
       }
       ctx.closePath();
       ctx.stroke();
-      // sanfte Aufhellung in der Mitte jeder Schuppe
+      // gentle highlight in the center of each scale
       const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
       grad.addColorStop(0, 'rgba(255,255,255,0.35)');
       grad.addColorStop(1, 'rgba(0,0,0,0.12)');
@@ -187,8 +187,8 @@ function drawShellPattern(ctx: CanvasRenderingContext2D, size: number): void {
 }
 
 /**
- * Panzer: Halbkugel mit Schuppenmuster, weißer Rand, helle Unterseite.
- * @param color Farbe der Kuppel (z. B. 0x2ecc40 grün, 0xe53935 rot)
+ * Shell: hemisphere with scale pattern, white rim, light-colored base.
+ * @param color Color of the dome (e.g. 0x2ecc40 green, 0xe53935 red)
  */
 export function createShellMesh(color: number): THREE.Group {
   const group = new THREE.Group();
@@ -221,7 +221,7 @@ export function createShellMesh(color: number): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------
-// Pilz
+// Mushroom
 // ---------------------------------------------------------------------------
 
 function drawMushroomCap(ctx: CanvasRenderingContext2D, size: number): void {
@@ -244,7 +244,7 @@ function drawMushroomCap(ctx: CanvasRenderingContext2D, size: number): void {
   }
 }
 
-/** Pilz: roter Hut mit weißen Punkten, cremefarbener Stiel, Augen. */
+/** Mushroom: red cap with white dots, cream-colored stem, eyes. */
 export function createMushroomMesh(): THREE.Group {
   const group = new THREE.Group();
   const capGeo = cached('mushroom.cap.geo', () => new THREE.SphereGeometry(0.44, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2));
@@ -274,10 +274,10 @@ export function createMushroomMesh(): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------
-// Stern
+// Star
 // ---------------------------------------------------------------------------
 
-/** Fünfzackiger, leuchtender Stern mit Augen. */
+/** Five-pointed, glowing star with eyes. */
 export function createStarMesh(): THREE.Group {
   const group = new THREE.Group();
   const geo = cached('star.geo', () => {
@@ -320,13 +320,13 @@ export function createStarMesh(): THREE.Group {
 
 export interface BobombMesh {
   group: THREE.Group;
-  /** Eigenes Material pro Instanz – wird für das rote Blinken animiert. */
+  /** Per-instance material – animated for the red blinking. */
   bodyMaterial: THREE.MeshStandardMaterial;
-  /** Funke an der Zündschnur (Emissive-Flackern). */
+  /** Spark on the fuse (emissive flicker). */
   spark: THREE.Mesh;
 }
 
-/** Bob-omb: schwarze Kugel, Zündschnur mit Funke, Aufziehschlüssel, Augen, Füße. */
+/** Bob-omb: black sphere, fuse with spark, wind-up key, eyes, feet. */
 export function createBobombMesh(): BobombMesh {
   const group = new THREE.Group();
   const bodyGeo = cached('bobomb.body.geo', () => new THREE.SphereGeometry(0.42, 26, 18));
@@ -359,7 +359,7 @@ export function createBobombMesh(): BobombMesh {
   spark.position.set(-0.02, 1.17, 0);
   group.add(spark);
 
-  // Aufziehschlüssel auf dem Rücken
+  // Wind-up key on the back
   const keyMat = cached('bobomb.key.mat', () => new THREE.MeshStandardMaterial({ color: 0xc9c9c9, roughness: 0.3, metalness: 0.7 }));
   const keyShaftGeo = cached('bobomb.keyshaft.geo', () => new THREE.CylinderGeometry(0.04, 0.04, 0.26, 8));
   const shaft = shadowed(new THREE.Mesh(keyShaftGeo, keyMat));
@@ -371,7 +371,7 @@ export function createBobombMesh(): BobombMesh {
   head.position.set(0, 0.55, -0.64);
   group.add(head);
 
-  // Füße
+  // Feet
   const footGeo = cached('bobomb.foot.geo', () => new THREE.SphereGeometry(0.14, 12, 8));
   const footMat = cached('bobomb.foot.mat', () => new THREE.MeshStandardMaterial({ color: 0xffa726, roughness: 0.6 }));
   for (const sx of [-1, 1]) {
@@ -385,18 +385,18 @@ export function createBobombMesh(): BobombMesh {
 }
 
 // ---------------------------------------------------------------------------
-// Item-Box
+// Item box
 // ---------------------------------------------------------------------------
 
 export interface ItemBoxMesh {
   group: THREE.Group;
-  /** Der irisierende Würfel (rotiert). */
+  /** The iridescent cube (rotates). */
   cube: THREE.Mesh;
-  /** Leuchtende Kanten (rotieren mit dem Würfel). */
+  /** Glowing edges (rotate with the cube). */
   edges: THREE.LineSegments;
-  /** Das "?"-Symbol – ein Sprite, das immer zur Kamera zeigt. */
+  /** The "?" symbol – a sprite that always faces the camera. */
   symbol: THREE.Sprite;
-  /** Geteiltes Würfelmaterial (Farbverlauf wird vom ItemSystem animiert). */
+  /** Shared cube material (color gradient animated by ItemSystem). */
   material: THREE.MeshPhysicalMaterial;
 }
 
@@ -417,7 +417,7 @@ function drawQuestionMark(ctx: CanvasRenderingContext2D, size: number): void {
   ctx.fillText('?', size / 2, size / 2 + size * 0.04);
 }
 
-/** Schwebende, halbtransparente, irisierende Item-Box mit "?"-Symbol. */
+/** Floating, semi-transparent, iridescent item box with "?" symbol. */
 export function createItemBoxMesh(): ItemBoxMesh {
   const group = new THREE.Group();
   const geo = cached('itembox.geo', () => new THREE.BoxGeometry(1.15, 1.15, 1.15));

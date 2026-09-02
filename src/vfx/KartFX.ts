@@ -1,11 +1,11 @@
 /**
- * KartFX – verbindet Kart-Zustand und Events mit den Partikel-Presets.
+ * KartFX – connects kart state and events to the particle presets.
  *
- *  - `KartFxEmitter`: pro Kart; liest jeden Frame `kart.state` (Drift, Boost,
- *    Untergrund, Stern, Stun) und emittiert kontinuierliche Effekte, reagiert
- *    außerdem auf kart-bezogene Events.
- *  - `GlobalFxListener`: einmal pro ParticleSystem; reagiert auf Welt-Events
- *    (Explosion, Panzer-Abprall, Blitz, Zieleinlauf).
+ *  - `KartFxEmitter`: per kart; reads `kart.state` every frame (drift, boost,
+ *    surface, star, stun) and emits continuous effects, and also
+ *    reacts to kart-related events.
+ *  - `GlobalFxListener`: once per ParticleSystem; reacts to world events
+ *    (explosion, shell bounce, lightning, race finish).
  */
 import * as THREE from 'three';
 import type { IKart } from '../core/types';
@@ -23,15 +23,15 @@ const _pos = new THREE.Vector3();
 const _smear = new THREE.Vector3();
 const _emitPos = new THREE.Vector3();
 
-/** Drift-Funken pro Sekunde je Tier (beide Räder zusammen) */
+/** Drift sparks per second per tier (both wheels combined) */
 const SPARK_RATES = [16, 60, 100, 150];
-/** Ab dieser Restdauer der Unverwundbarkeit gilt sie als Stern */
+/** Above this remaining invincibility duration it counts as a star */
 const STAR_THRESHOLD = 2.5;
 
-/** Ratenbasierter Emissions-Zähler (ohne Allokation) */
+/** Rate-based emission counter (no allocation) */
 class RateAccumulator {
   private acc = 0;
-  /** Liefert die Anzahl der in diesem Frame zu emittierenden Partikel */
+  /** Returns the number of particles to emit this frame */
   step(rate: number, dt: number): number {
     this.acc += rate * dt;
     const n = Math.floor(this.acc);
@@ -119,10 +119,10 @@ export class KartFxEmitter {
     if (s.position.y < -15) return;
     this.backDir(_back);
     const speed = Math.abs(s.speed);
-    // Weg des Karts in diesem Frame – Emissionen werden darüber verteilt (kein "Perlenketten"-Effekt)
+    // Distance the kart travels this frame – emissions are spread across it (avoids a "string of beads" effect)
     _smear.copy(s.velocity).multiplyScalar(dt);
 
-    // --- Drift: Funken + Rauch/Staub an den Hinterrädern ----------------------
+    // --- Drift: sparks + smoke/dust at the rear wheels ----------------------
     const drifting = s.isDrifting && s.isGrounded && speed > 4;
     if (drifting) {
       this.contactPoint(model.wheels.rl, _wheelL);
@@ -147,7 +147,7 @@ export class KartFxEmitter {
       this.smoke.reset();
     }
 
-    // --- Off-Road-Staub ----------------------------------------------------
+    // --- Off-road dust ----------------------------------------------------
     if (s.surface === 'offroad' && s.isGrounded && speed > 3) {
       this.contactPoint(model.wheels.rl, _wheelL);
       this.contactPoint(model.wheels.rr, _wheelR);
@@ -162,7 +162,7 @@ export class KartFxEmitter {
       this.dust.reset();
     }
 
-    // --- Boost: Flammen + Geschwindigkeitslinien --------------------------------
+    // --- Boost: flames + speed lines --------------------------------
     if (s.boostTimer > 0) {
       const n = this.flames.step(170, dt);
       for (let i = 0; i < n; i++) {
@@ -180,7 +180,7 @@ export class KartFxEmitter {
       this.lines.reset();
     }
 
-    // --- Stern-Glitzer ------------------------------------------------------
+    // --- Star glitter ------------------------------------------------------
     if (s.invincibleTimer <= 0) this.starFlag = false;
     else if (s.invincibleTimer > STAR_THRESHOLD) this.starFlag = true;
     if (this.starFlag && s.invincibleTimer > 0) {
@@ -190,7 +190,7 @@ export class KartFxEmitter {
       this.glitter.reset();
     }
 
-    // --- Spin-Treffer: kreisende Sterne um den Kopf ---------------------------
+    // --- Spin hit: circling stars around the head ---------------------------
     if (s.stunTimer > 0 && s.stunKind === 'spin') {
       this.starAngle += dt * 9;
       const n = this.stars.step(16, dt);
@@ -203,19 +203,19 @@ export class KartFxEmitter {
     }
   }
 
-  /** Welt-Position des Kopfes */
+  /** World position of the head */
   headPosition(out: THREE.Vector3): THREE.Vector3 {
     return this.model.head.getWorldPosition(out);
   }
 
-  /** Horizontale Rückwärtsrichtung */
+  /** Horizontal backward direction */
   private backDir(out: THREE.Vector3): THREE.Vector3 {
     out.copy(this.kart.state.forward).setY(0);
     if (out.lengthSq() < 1e-6) out.set(0, 0, 1);
     return out.normalize().negate();
   }
 
-  /** Bodenkontaktpunkt eines Rades (Welt) */
+  /** Ground contact point of a wheel (world space) */
   private contactPoint(wheel: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 {
     wheel.getWorldPosition(out);
     out.y -= 0.26;
@@ -228,7 +228,7 @@ export class KartFxEmitter {
   }
 }
 
-/** Welt-Events, die nicht an ein einzelnes Kart gebunden sind */
+/** World events that are not tied to a single kart */
 export class GlobalFxListener {
   private readonly unsubscribers: Array<() => void> = [];
 
@@ -238,7 +238,7 @@ export class GlobalFxListener {
       events.on('item:shellBounce', (e) => P.emitShellBounce(ps, e.position)),
       events.on('item:use', (e) => {
         if (e.item !== 'lightning') return;
-        // Blitz trifft alle anderen registrierten Karts
+        // Lightning strikes all other registered karts
         for (const em of ps.attachedKarts) {
           if (em.kart.id === e.kartId) continue;
           _pos.copy(em.kart.state.position);

@@ -1,9 +1,9 @@
 /**
- * ItemSystem – Item-Boxen, Roulette, Item-Einsatz und Projektile
- * (Bananen, grüne/rote Panzer, Bob-ombs) inklusive Kollisionen.
+ * ItemSystem – item boxes, roulette, item usage and projectiles
+ * (bananas, green/red shells, bob-ombs) including collisions.
  *
- * Programmiert ausschließlich gegen `IKart` und `Track`.
- * Alle Meshes werden gepoolt; pro Frame werden keine Vektoren alloziert.
+ * Programmed exclusively against `IKart` and `Track`.
+ * All meshes are pooled; no vectors are allocated per frame.
  */
 import * as THREE from 'three';
 import type { IKart, ItemType, Track } from '../core/types';
@@ -22,27 +22,27 @@ import {
 } from './ItemMeshes';
 
 // ---------------------------------------------------------------------------
-// Öffentliche Typen
+// Public types
 // ---------------------------------------------------------------------------
 
-/** Typ einer Gefahr auf der Strecke (für die KI-Ausweichlogik). */
+/** Type of a hazard on the track (for the AI avoidance logic). */
 export type HazardType = 'banana' | 'greenShell' | 'redShell' | 'bobomb';
 
-/** Momentaufnahme eines aktiven Projektils. Die Vektoren sind Referenzen – nicht verändern! */
+/** Snapshot of an active projectile. The vectors are references – do not mutate! */
 export interface HazardInfo {
   type: HazardType;
   position: THREE.Vector3;
   velocity: THREE.Vector3;
-  /** Kollisionsradius in Metern */
+  /** Collision radius in meters */
   radius: number;
-  /** Kart-ID des Werfers */
+  /** Kart ID of the thrower */
   ownerId: string;
-  /** Liegt still am Boden (Banane, Bob-omb) */
+  /** Lying still on the ground (banana, bob-omb) */
   stationary: boolean;
 }
 
 // ---------------------------------------------------------------------------
-// Interne Typen
+// Internal types
 // ---------------------------------------------------------------------------
 
 type MeshKind = HazardType | 'mushroom';
@@ -50,7 +50,7 @@ type MeshKind = HazardType | 'mushroom';
 interface PooledMesh {
   kind: MeshKind;
   object: THREE.Object3D;
-  /** Nur bei Bob-ombs: Zugriff auf das blinkende Material. */
+  /** Bob-ombs only: access to the blinking material. */
   bobomb: BobombMesh | null;
 }
 
@@ -63,17 +63,17 @@ interface Projectile {
   ownerId: string;
   age: number;
   lifetime: number;
-  /** Verbleibende Wandabpraller (grüner Panzer) */
+  /** Remaining wall bounces (green shell) */
   bounces: number;
-  /** In der Luft (ballistisch) – Banane/Bob-omb nach dem Wurf */
+  /** Airborne (ballistic) – banana/bob-omb after the throw */
   airborne: boolean;
-  /** Zündschnur (Bob-omb) */
+  /** Fuse (bob-omb) */
   fuse: number;
-  /** Zielkart (roter Panzer) */
+  /** Target kart (red shell) */
   target: IKart | null;
-  /** Streckenrichtung (roter Panzer): 1 = vorwärts, -1 = rückwärts */
+  /** Track direction (red shell): 1 = forward, -1 = backward */
   dirSign: 1 | -1;
-  /** Zufällige Ablage-Rotation (Banane) */
+  /** Random rest rotation (banana) */
   restYaw: number;
   hazard: HazardInfo;
 }
@@ -84,16 +84,16 @@ interface ItemBox {
   basePosition: THREE.Vector3;
   mesh: ItemBoxMesh;
   phase: BoxPhase;
-  /** Restzeit der aktuellen Phase */
+  /** Remaining time of the current phase */
   timer: number;
-  /** Phasenversatz für die Schwebe-Animation */
+  /** Phase offset for the hover animation */
   bobPhase: number;
 }
 
 interface HeldDisplay {
   kind: MeshKind;
   meshes: PooledMesh[];
-  /** Weltposition des gehaltenen Objekts (für das Blocken roter Panzer) */
+  /** World position of the held object (for blocking red shells) */
   position: THREE.Vector3;
 }
 
@@ -101,15 +101,15 @@ interface HeldDisplay {
 // Tuning
 // ---------------------------------------------------------------------------
 
-/** Sekunden, bis ein Projektil seinen eigenen Werfer treffen kann */
+/** Seconds until a projectile can hit its own thrower */
 const OWNER_IMMUNITY = 0.6;
-/** Vertikale Toleranz für Kart-Treffer (fliegende Bananen treffen nicht) */
+/** Vertical tolerance for kart hits (airborne bananas don't hit) */
 const HIT_VERTICAL_TOLERANCE = 2.2;
-/** Schwebehöhe der Item-Boxen über dem Boden */
+/** Hover height of item boxes above the ground */
 const BOX_HOVER = 1.2;
 const BOX_POP_TIME = 0.28;
 const BOX_SPAWN_TIME = 0.45;
-/** Wurfweite der Banane / Bob-omb nach vorn (Meter) */
+/** Forward throw range of the banana / bob-omb (meters) */
 const THROW_RANGE = 18;
 const RED_SHELL_LOOKAHEAD = 12;
 const RED_SHELL_HOMING_DISTANCE = 30;
@@ -119,7 +119,7 @@ const GROUND_FOLLOW_RATE = 16;
 const HELD_BLOCK_RADIUS = 0.75;
 const MAX_PROJECTILES = 64;
 
-// Wiederverwendete Hilfsvektoren (keine Allokationen pro Frame)
+// Reused helper vectors (no allocations per frame)
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
@@ -150,7 +150,7 @@ function wrap01(t: number): number {
   return t - Math.floor(t);
 }
 
-/** Horizontaler Abstand (XZ) zweier Punkte */
+/** Horizontal distance (XZ) between two points */
 function horizontalDistance(a: THREE.Vector3, b: THREE.Vector3): number {
   const dx = a.x - b.x;
   const dz = a.z - b.z;
@@ -162,7 +162,7 @@ function horizontalDistance(a: THREE.Vector3, b: THREE.Vector3): number {
 // ---------------------------------------------------------------------------
 
 export class ItemSystem {
-  /** Der Szene hinzufügen – enthält Boxen, Projektile und gehaltene Items. */
+  /** Add to the scene – contains boxes, projectiles and held items. */
   readonly group = new THREE.Group();
 
   private readonly track: Track;
@@ -172,16 +172,16 @@ export class ItemSystem {
   private readonly boxes: ItemBox[] = [];
   private readonly pools = new Map<MeshKind, PooledMesh[]>();
   private readonly projectiles: Projectile[] = [];
-  /** Laufende Roulettes: Kart-ID → Restzeit */
+  /** Running roulettes: kart ID → remaining time */
   private readonly rolls = new Map<string, number>();
   private readonly held = new Map<string, HeldDisplay>();
   private readonly hazards: HazardInfo[] = [];
   private elapsed = 0;
 
   /**
-   * @param track  Strecke (für Boxen-Positionen, Bodenhöhe, Wände)
-   * @param karts  Alle Karts des Rennens (Referenz, wird nicht kopiert)
-   * @param random Zufallsquelle 0..1 für die Roulette (Standard: Math.random)
+   * @param track  Track (for box positions, ground height, walls)
+   * @param karts  All karts in the race (reference, not copied)
+   * @param random Random source 0..1 for the roulette (default: Math.random)
    */
   constructor(track: Track, karts: IKart[], random: () => number = Math.random) {
     this.track = track;
@@ -192,10 +192,10 @@ export class ItemSystem {
   }
 
   // -------------------------------------------------------------------------
-  // Öffentliche API
+  // Public API
   // -------------------------------------------------------------------------
 
-  /** Aktive Gefahren (Bananen, Panzer, Bob-ombs). Array wird intern wiederverwendet – nur lesen. */
+  /** Active hazards (bananas, shells, bob-ombs). Array is reused internally – read-only. */
   getHazards(): readonly HazardInfo[] {
     return this.hazards;
   }
@@ -210,8 +210,8 @@ export class ItemSystem {
   }
 
   /**
-   * Setzt das aktuell gehaltene Item eines Karts ein.
-   * @param backward true = nach hinten werfen / fallen lassen
+   * Uses a kart's currently held item.
+   * @param backward true = throw / drop backward
    */
   useItem(kart: IKart, backward: boolean): void {
     const state = kart.state;
@@ -247,7 +247,7 @@ export class ItemSystem {
     events.emit('item:use', { kartId: kart.id, item, position: state.position.clone() });
   }
 
-  /** Alles zurücksetzen (Rennneustart): Projektile weg, Boxen sofort da, Roulettes abgebrochen. */
+  /** Reset everything (race restart): projectiles gone, boxes immediately back, roulettes aborted. */
   reset(): void {
     for (const p of this.projectiles) {
       if (p.active) this.destroyProjectile(p);
@@ -288,7 +288,7 @@ export class ItemSystem {
   }
 
   // -------------------------------------------------------------------------
-  // Item-Boxen
+  // Item boxes
   // -------------------------------------------------------------------------
 
   private createBoxes(): void {
@@ -305,7 +305,7 @@ export class ItemSystem {
 
   private updateBoxes(dt: number): void {
     const t = this.elapsed;
-    // Gemeinsames Material: langsamer Regenbogen-Farbverlauf
+    // Shared material: slow rainbow color gradient
     if (this.boxes.length > 0) {
       const mat = this.boxes[0].mesh.material;
       mat.color.setHSL(wrap01(t * 0.12), 0.55, 0.68);
@@ -313,7 +313,7 @@ export class ItemSystem {
 
     for (const box of this.boxes) {
       const g = box.mesh.group;
-      // Schweben & Rotation
+      // Hover & rotation
       g.position.y = box.basePosition.y + Math.sin(t * 2.1 + box.bobPhase) * 0.14;
       box.mesh.cube.rotation.y += dt * 0.9;
       box.mesh.cube.rotation.x = Math.sin(t * 1.3 + box.bobPhase) * 0.35;
@@ -326,7 +326,7 @@ export class ItemSystem {
         case 'popping': {
           box.timer -= dt;
           const progress = 1 - Math.max(0, box.timer) / BOX_POP_TIME;
-          // kurz aufblähen, dann auf null
+          // briefly inflate, then to zero
           const s = progress < 0.35 ? 1 + progress * 1.2 : Math.max(0, 1.42 * (1 - (progress - 0.35) / 0.65));
           g.scale.setScalar(s);
           if (box.timer <= 0) {
@@ -410,7 +410,7 @@ export class ItemSystem {
   }
 
   // -------------------------------------------------------------------------
-  // Gehaltene Items (Follower hinter/um das Kart)
+  // Held items (followers behind/around the kart)
   // -------------------------------------------------------------------------
 
   private updateHeldItems(): void {
@@ -443,7 +443,7 @@ export class ItemSystem {
       this.positionHeld(kart, display);
     }
 
-    // Karts, die nicht mehr existieren (z. B. nach Austausch der Kart-Liste)
+    // Karts that no longer exist (e.g. after the kart list was replaced)
     for (const [id, display] of this.held) {
       if (!this.findKart(id)) {
         for (const m of display.meshes) this.releaseMesh(m);
@@ -455,7 +455,7 @@ export class ItemSystem {
   private positionHeld(kart: IKart, display: HeldDisplay): void {
     const s = kart.state;
     if (display.kind === 'mushroom') {
-      // Pilze kreisen um das Kart
+      // Mushrooms orbit around the kart
       const n = display.meshes.length;
       for (let i = 0; i < n; i++) {
         const angle = this.elapsed * 2.6 + (i * Math.PI * 2) / n;
@@ -471,7 +471,7 @@ export class ItemSystem {
       return;
     }
 
-    // Banane / Panzer / Bob-omb hängen hinter dem Kart
+    // Banana / shell / bob-omb trail behind the kart
     _a.copy(s.position).addScaledVector(s.forward, -1.75);
     _a.y += 0.35 + Math.sin(this.elapsed * 5) * 0.05;
     display.position.copy(_a);
@@ -481,7 +481,7 @@ export class ItemSystem {
   }
 
   // -------------------------------------------------------------------------
-  // Item-Einsatz
+  // Item usage
   // -------------------------------------------------------------------------
 
   private throwOrDrop(kind: 'banana' | 'bobomb', kart: IKart, backward: boolean): void {
@@ -490,12 +490,12 @@ export class ItemSystem {
     if (!p) return;
 
     if (backward) {
-      // hinter dem Kart fallen lassen, leicht nach hinten kickend
+      // drop behind the kart, kicking slightly backward
       p.position.copy(s.position).addScaledVector(s.forward, -(PHYSICS.KART_RADIUS + 1.2));
       p.position.y += 0.4;
       p.velocity.copy(s.forward).multiplyScalar(-2).setY(1.5);
     } else {
-      // ballistischer Bogen nach vorn: 45° ergibt Reichweite v²/g
+      // ballistic arc forward: 45° gives range v²/g
       const v0 = Math.sqrt(THROW_RANGE * PHYSICS.GRAVITY);
       const horizontal = v0 * Math.SQRT1_2 + Math.max(0, s.speed) * 0.6;
       p.position.copy(s.position).addScaledVector(s.forward, PHYSICS.KART_RADIUS + 0.8);
@@ -537,7 +537,7 @@ export class ItemSystem {
     this.syncMesh(p);
   }
 
-  /** Nächstes Kart vor (bzw. hinter) dem Werfer nach Gesamtfortschritt. */
+  /** Nearest kart ahead of (or behind) the thrower by total progress. */
   private findRedShellTarget(thrower: IKart, backward: boolean): IKart | null {
     const own = thrower.state.totalProgress;
     let best: IKart | null = null;
@@ -563,7 +563,7 @@ export class ItemSystem {
   }
 
   // -------------------------------------------------------------------------
-  // Projektile
+  // Projectiles
   // -------------------------------------------------------------------------
 
   private spawnProjectile(kind: HazardType, ownerId: string): Projectile | null {
@@ -654,7 +654,7 @@ export class ItemSystem {
     this.collideProjectiles();
   }
 
-  /** Banane / Bob-omb: ballistischer Flug, dann liegen bleiben. */
+  /** Banana / bob-omb: ballistic flight, then comes to rest. */
   private updateGroundItem(p: Projectile, dt: number): void {
     if (p.kind === 'bobomb') {
       p.fuse -= dt;
@@ -682,13 +682,13 @@ export class ItemSystem {
         p.hazard.stationary = true;
       }
     } else {
-      // Liegend: Bodenhöhe weich nachführen (bewegte Plattformen o. ä.)
+      // At rest: smoothly follow ground height (moving platforms etc.)
       p.position.y += (surface.height - p.position.y) * Math.min(1, dt * GROUND_FOLLOW_RATE);
       if (surface.type === 'void') this.destroyProjectile(p);
     }
   }
 
-  /** Grüner Panzer: gerade Linie, prallt an Streckenwänden und Hindernissen ab. */
+  /** Green shell: straight line, bounces off track walls and obstacles. */
   private updateGreenShell(p: Projectile, dt: number): void {
     p.position.addScaledVector(p.velocity, dt);
 
@@ -697,13 +697,13 @@ export class ItemSystem {
     if (Math.abs(q.lateral) > limit) {
       const right = q.sample.right;
       const lateralVel = p.velocity.dot(right);
-      // Nur spiegeln, wenn die Geschwindigkeit nach außen zeigt
+      // Only mirror when the velocity points outward
       if ((q.lateral > 0 && lateralVel > 0) || (q.lateral < 0 && lateralVel < 0)) {
         p.velocity.addScaledVector(right, -2 * lateralVel);
         this.registerBounce(p);
         if (!p.active) return;
       }
-      // zurück in die Fahrbahn schieben
+      // push back onto the road
       const overshoot = q.lateral - Math.sign(q.lateral) * limit;
       p.position.addScaledVector(right, -overshoot);
     }
@@ -717,7 +717,7 @@ export class ItemSystem {
       return;
     }
     if (surface.type === 'wall') {
-      // Innere Mauer (nicht durch halfWidth erfasst): komplett umkehren
+      // Interior wall (not covered by halfWidth): reverse completely
       p.velocity.multiplyScalar(-1);
       this.registerBounce(p);
       if (!p.active) return;
@@ -731,7 +731,7 @@ export class ItemSystem {
     if (p.bounces < 0) this.destroyProjectile(p);
   }
 
-  /** Hindernisse aus `track.obstacles` als Kugeln behandeln (Boxen ≈ umschließende Kugel). */
+  /** Treat obstacles from `track.obstacles` as spheres (boxes ≈ bounding sphere). */
   private bounceOffObstacles(p: Projectile): void {
     for (const ob of this.track.obstacles) {
       const r = ob.kind === 'sphere' ? (ob.radius ?? 1) : ob.halfSize ? Math.max(ob.halfSize.x, ob.halfSize.z) : 1;
@@ -749,13 +749,13 @@ export class ItemSystem {
     }
   }
 
-  /** Roter Panzer: folgt der Mittellinie, lenkt nahe am Ziel direkt darauf zu. */
+  /** Red shell: follows the centerline, steers directly toward the target when close. */
   private updateRedShell(p: Projectile, dt: number): void {
     const speed = ITEMS.RED_SHELL_SPEED;
     const target = p.target;
     let turnRate = RED_SHELL_TURN_RATE;
 
-    // Zielrichtung bestimmen (_b)
+    // Determine target direction (_b)
     let homing = false;
     if (target && !target.state.finished) {
       const dist = horizontalDistance(p.position, target.state.position);
@@ -777,19 +777,19 @@ export class ItemSystem {
       _b.normalize();
     }
 
-    // Aktuelle Richtung (_a) begrenzt zur Zielrichtung drehen
+    // Rotate current direction (_a) toward the target direction, limited
     _a.copy(p.velocity).setY(0);
     if (_a.lengthSq() < 1e-6) _a.copy(_b);
     _a.normalize();
     const angle = Math.atan2(_a.x * _b.z - _a.z * _b.x, _a.dot(_b));
     const maxTurn = turnRate * dt;
     const turn = THREE.MathUtils.clamp(angle, -maxTurn, maxTurn);
-    // Rotation um Y: positiver "angle" = Rechtsdrehung (Uhrzeigersinn von oben)
+    // Rotation around Y: positive "angle" = clockwise turn (viewed from above)
     _a.applyAxisAngle(_up, -turn);
     p.velocity.copy(_a).multiplyScalar(speed);
     p.position.addScaledVector(p.velocity, dt);
 
-    // Auf der Fahrbahn halten
+    // Keep on the road
     const q2 = this.track.closestPoint(p.position);
     const limit = q2.sample.halfWidth - ITEMS.PROJECTILE_RADIUS * 0.5;
     if (Math.abs(q2.lateral) > limit) {
@@ -810,7 +810,7 @@ export class ItemSystem {
   }
 
   // -------------------------------------------------------------------------
-  // Kollisionen
+  // Collisions
   // -------------------------------------------------------------------------
 
   private collideWithKarts(p: Projectile): void {
@@ -822,7 +822,7 @@ export class ItemSystem {
       if (s.finished) continue;
       if (kart.id === p.ownerId && p.age < OWNER_IMMUNITY) continue;
 
-      // Gehaltenes Item blockt Panzer, die von hinten kommen
+      // A held item blocks shells coming from behind
       if (isShell) {
         const display = this.held.get(kart.id);
         if (display && display.kind !== 'mushroom') {
@@ -838,13 +838,13 @@ export class ItemSystem {
       if (horizontalDistance(p.position, s.position) > hitRadius) continue;
       if (Math.abs(p.position.y - s.position.y) > HIT_VERTICAL_TOLERANCE) continue;
 
-      // Treffer
+      // Hit
       if (p.kind === 'bobomb') {
         this.explode(p);
         return;
       }
       if (s.invincibleTimer > 0 || s.stunTimer > 0) {
-        // Unverwundbare / bereits getroffene Karts zerstören das Projektil
+        // Invincible / already-hit karts destroy the projectile
         this.destroyProjectile(p);
         return;
       }
@@ -854,7 +854,7 @@ export class ItemSystem {
     }
   }
 
-  /** Panzer räumen Bananen, andere Panzer und Bob-ombs ab. */
+  /** Shells clear away bananas, other shells and bob-ombs. */
   private collideProjectiles(): void {
     const minDist = ITEMS.PROJECTILE_RADIUS * 2;
     const n = this.projectiles.length;
@@ -896,7 +896,7 @@ export class ItemSystem {
       if (Math.abs(center.y - s.position.y) > radius) continue;
       kart.applyHit('explode', ownerId);
     }
-    // Kettenreaktion: andere Projektile im Radius
+    // Chain reaction: other projectiles within radius
     for (const other of this.projectiles) {
       if (!other.active) continue;
       if (horizontalDistance(center, other.position) > radius) continue;
@@ -906,7 +906,7 @@ export class ItemSystem {
   }
 
   // -------------------------------------------------------------------------
-  // Mesh-Synchronisation & Pooling
+  // Mesh synchronization & pooling
   // -------------------------------------------------------------------------
 
   private syncMesh(p: Projectile): void {
@@ -935,11 +935,11 @@ export class ItemSystem {
           obj.rotation.x += 0.2;
         } else {
           obj.rotation.set(0, p.restYaw, 0);
-          // leichtes Wackeln beim Liegen
+          // slight wobble while at rest
           obj.rotation.z = Math.sin(this.elapsed * 18) * 0.08;
         }
         if (m.bobomb) {
-          // Blinken: umso schneller, je kürzer die Zündschnur
+          // Blinking: faster the shorter the fuse gets
           const urgency = 1 - THREE.MathUtils.clamp(p.fuse / ITEMS.BOBOMB_FUSE, 0, 1);
           const freq = 4 + urgency * 18;
           const blink = Math.sin(this.elapsed * freq) > 0 ? 1 : 0;

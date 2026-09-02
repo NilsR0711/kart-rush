@@ -1,10 +1,10 @@
 /**
- * Formatierungs-Hilfen für die UI (Zeiten, Platzierungen, Farben).
+ * Formatting helpers for the UI (times, placements, colors).
  */
 
 /**
- * Formatiert Sekunden als `mm:ss.mmm`.
- * Ungültige Werte (NaN, Infinity, negativ) ergeben `--:--.---`.
+ * Formats seconds as `mm:ss.mmm`.
+ * Invalid values (NaN, Infinity, negative) yield `--:--.---`.
  */
 export function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '--:--.---';
@@ -15,7 +15,7 @@ export function formatTime(seconds: number): string {
   return `${pad(minutes, 2)}:${pad(secs, 2)}.${pad(ms, 3)}`;
 }
 
-/** Kurzform ohne Millisekunden: `m:ss` */
+/** Short form without milliseconds: `m:ss` */
 export function formatTimeShort(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '-:--';
   const total = Math.floor(seconds);
@@ -30,12 +30,12 @@ export function ordinal(position: number): string {
   return `${n}${suffix}`;
 }
 
-/** Drei-Byte-Farbwert (0xRRGGBB) → CSS-Hex-String */
+/** Three-byte color value (0xRRGGBB) → CSS hex string */
 export function hexColor(color: number): string {
   return `#${(color & 0xffffff).toString(16).padStart(6, '0')}`;
 }
 
-/** Helligkeit 0..1 einer 0xRRGGBB-Farbe (für Kontrast-Entscheidungen) */
+/** Brightness 0..1 of a 0xRRGGBB color (for contrast decisions) */
 export function luminance(color: number): number {
   const r = ((color >> 16) & 0xff) / 255;
   const g = ((color >> 8) & 0xff) / 255;
@@ -43,7 +43,7 @@ export function luminance(color: number): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Farbe um `amount` (-1..1) aufhellen / abdunkeln */
+/** Lighten / darken a color by `amount` (-1..1) */
 export function shade(color: number, amount: number): string {
   const ch = (c: number): number => {
     const v = amount >= 0 ? c + (255 - c) * amount : c * (1 + amount);

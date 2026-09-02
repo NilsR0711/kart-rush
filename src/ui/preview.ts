@@ -1,9 +1,9 @@
 /**
- * UI-/Audio-Vorschau ohne 3D-Spiel: spielt alle Bildschirme mit Fake-Daten durch.
- * Aufruf: `npx vite` → http://localhost:5173/ui-preview.html
+ * UI/audio preview without the 3D game: runs through all screens with fake data.
+ * Run with: `npx vite` → http://localhost:5173/ui-preview.html
  *
- * Tasten im HUD: Esc = Pause, F = Rennen sofort beenden, M = Ton an/aus,
- * B = Boost, D = Drift-Stufe, I = Item-Roulette, W = falsche Richtung, H = Treffer.
+ * Keys in the HUD: Esc = pause, F = finish race immediately, M = mute toggle,
+ * B = boost, D = drift tier, I = item roulette, W = wrong way, H = hit.
  */
 import * as THREE from 'three';
 import { CHARACTERS, TRACKS, RACE } from '../core/constants';
@@ -15,9 +15,9 @@ import { ITEM_ORDER } from './icons';
 import { wait } from './dom';
 
 const root = document.getElementById('app');
-if (!root) throw new Error('#app fehlt');
+if (!root) throw new Error('#app missing');
 
-// Platzhalter-Szene hinter dem HUD
+// Placeholder scene behind the HUD
 const scene = document.createElement('div');
 scene.className = 'fake-scene';
 scene.innerHTML = '<div class="sun"></div><div class="lines"></div>';
@@ -32,7 +32,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') audio.toggleMute();
 });
 
-// Streckenform für die Minimap (abgerundete, leicht organische Schleife)
+// Track shape for the minimap (rounded, slightly organic loop)
 function trackPoints(): Array<{ x: number; y: number }> {
   const pts: Array<{ x: number; y: number }> = [];
   for (let i = 0; i < 72; i++) {
@@ -106,7 +106,7 @@ function runRace(character: CharacterDef, track: TrackDef): Promise<RaceOutcome>
       done = true;
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
-      // Übrige Karts mit plausiblen Zeiten auffüllen
+      // Fill in remaining karts with plausible times
       const results: RaceResult[] = karts
         .map((k) => ({ ...k, finishTime: k.finishTime || raceTime + (1 - (k.progress % 1)) * 25 + Math.random() * 8 }))
         .sort((a, b) => a.finishTime - b.finishTime)
@@ -196,13 +196,13 @@ function runRace(character: CharacterDef, track: TrackDef): Promise<RaceOutcome>
       last = now;
       raceTime += dt;
 
-      // Spieler: Geschwindigkeit wellt leicht, Boost erhöht
+      // Player: speed wobbles slightly, boost increases it
       const boost = raceTime < boostUntil;
       const target = maxSpeed * (0.82 + 0.18 * Math.sin(raceTime * 0.7)) * (boost ? 1.45 : 1);
       player.speed += (target - player.speed) * Math.min(1, dt * (boost ? 6 : 1.6));
       player.progress += (player.speed / 900) * dt;
 
-      // KI-Karts
+      // AI karts
       karts.forEach((k, i) => {
         if (k.isPlayer) return;
         const tgt = maxSpeed * (0.78 + 0.16 * Math.sin(raceTime * 0.5 + i));
@@ -210,7 +210,7 @@ function runRace(character: CharacterDef, track: TrackDef): Promise<RaceOutcome>
         k.progress += (k.speed / 900) * dt;
       });
 
-      // Runden
+      // Laps
       const newLap = Math.floor(player.progress) + 1;
       if (newLap > lap) {
         const lapTime = raceTime - lapStart;
@@ -227,7 +227,7 @@ function runRace(character: CharacterDef, track: TrackDef): Promise<RaceOutcome>
         if (lap === totalLaps) audio.setFinalLap(true);
       }
 
-      // Items automatisch
+      // Automatic items
       if (!item && rollingUntil < raceTime && raceTime > nextItemAt && rollingUntil === 0) startRoll();
       if (rollingUntil > 0 && raceTime >= rollingUntil) {
         rollingUntil = 0;
@@ -241,7 +241,7 @@ function runRace(character: CharacterDef, track: TrackDef): Promise<RaceOutcome>
         nextItemAt = raceTime + 1.2;
       }
 
-      // Drift-Stufe automatisch zurücksetzen
+      // Automatically reset drift tier
       if (driftTier > 0 && raceTime > driftUntil) {
         events.emit('kart:boost', { kartId: PLAYER_ID, power: 1.3, duration: 0.8, source: 'drift' });
         boostUntil = raceTime + 0.8;

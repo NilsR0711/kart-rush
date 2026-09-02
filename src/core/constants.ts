@@ -1,29 +1,29 @@
 /**
- * Zentrale Tuning-Konstanten. Physik in Metern / Sekunden.
+ * Central tuning constants. Physics in meters / seconds.
  */
 export const PHYSICS = {
-  /** Basis-Höchstgeschwindigkeit (m/s) bei Speed-Stat 0.5 */
+  /** Base top speed (m/s) at speed stat 0.5 */
   BASE_MAX_SPEED: 32,
-  /** Zusätzliche Höchstgeschwindigkeit bei Speed-Stat 1.0 */
+  /** Additional top speed at speed stat 1.0 */
   SPEED_STAT_BONUS: 8,
   BASE_ACCEL: 14,
   ACCEL_STAT_BONUS: 8,
   BRAKE_DECEL: 30,
   REVERSE_MAX_SPEED: 10,
-  /** Rollwiderstand auf Straße (pro Sekunde) */
+  /** Rolling resistance on road (per second) */
   ROAD_FRICTION: 1.2,
-  /** Zusätzliche Drosselung auf Off-Road */
+  /** Additional throttling off-road */
   OFFROAD_SPEED_FACTOR: 0.55,
   OFFROAD_FRICTION: 4.0,
   GRAVITY: 28,
-  /** Basis-Lenkrate (rad/s) bei voller Geschwindigkeit */
+  /** Base steering rate (rad/s) at full speed */
   STEER_RATE: 2.2,
-  /** Lenkrate bei Stillstand wird runterskaliert */
+  /** Steering rate is scaled down when standing still */
   STEER_LOW_SPEED_FACTOR: 0.35,
   DRIFT_STEER_RATE: 3.2,
-  /** Mindestgeschwindigkeit um Drift zu starten */
+  /** Minimum speed to start a drift */
   DRIFT_MIN_SPEED: 12,
-  /** Sekunden pro Drift-Stufe */
+  /** Seconds per drift tier */
   DRIFT_TIER_TIME: [0.9, 1.6, 2.5],
   DRIFT_BOOST_POWER: [1.25, 1.35, 1.5],
   DRIFT_BOOST_DURATION: [0.6, 1.0, 1.5],
@@ -32,7 +32,7 @@ export const PHYSICS = {
   KART_MASS: 1,
   WALL_BOUNCE: 0.35,
   WALL_SPEED_LOSS: 0.5,
-  /** Zeitdauern für Treffer */
+  /** Durations for hits */
   STUN_SPIN: 1.1,
   STUN_FLIP: 1.6,
   STUN_SQUASH: 2.5,
@@ -45,7 +45,7 @@ export const PHYSICS = {
   STAR_SPEED_FACTOR: 1.3,
   LIGHTNING_SHRINK_DURATION: 5,
   SHRINK_SPEED_FACTOR: 0.6,
-  /** Respawn wenn unter dieser Y-Höhe */
+  /** Respawn when below this Y height */
   VOID_Y: -20,
 } as const;
 
@@ -53,7 +53,7 @@ export const RACE = {
   DEFAULT_LAPS: 3,
   KART_COUNT: 8,
   COUNTDOWN_SECONDS: 3,
-  /** Eingabe-Fenster für Startboost (Sekunden vor GO) */
+  /** Input window for start boost (seconds before GO) */
   START_BOOST_WINDOW: 0.45,
   START_BOOST_POWER: 1.35,
   START_BOOST_DURATION: 1.2,
@@ -77,16 +77,16 @@ export const CAMERA = {
   FOV: 68,
   NEAR: 0.1,
   FAR: 900,
-  /** Abstand hinter dem Kart */
+  /** Distance behind the kart */
   DISTANCE: 7.5,
   HEIGHT: 3.2,
   LOOK_AHEAD: 6,
-  /** Zusatz-FOV bei Boost */
+  /** Additional FOV when boosting */
   BOOST_FOV_ADD: 14,
   SMOOTHING: 8,
 } as const;
 
-/** Farben pro Drift-Stufe (Funken) */
+/** Colors per drift tier (sparks) */
 export const DRIFT_TIER_COLORS = [0x000000, 0x4fc3f7, 0xffa726, 0xba68c8] as const;
 
 export const CHARACTERS: import('./types').CharacterDef[] = [

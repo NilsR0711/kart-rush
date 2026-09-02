@@ -1,6 +1,6 @@
 /**
- * Zentrale Spielsteuerung: Renderer, Szene, Game-Loop und Phasen-Maschine.
- * Verbindet alle Subsysteme (Strecke, Karts, Items, KI, UI, Audio, VFX).
+ * Central game controller: renderer, scene, game loop, and phase state machine.
+ * Connects all subsystems (track, karts, items, AI, UI, audio, VFX).
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -70,7 +70,7 @@ export class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     root.appendChild(this.renderer.domElement);
 
-    // Neutrales Umgebungslicht für Lack/Chrom-Reflexionen
+    // Neutral environment lighting for paint/chrome reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.3;
@@ -98,7 +98,7 @@ export class Game {
     });
   }
 
-  /** Startet den Hauptablauf: Menü → Auswahl → Rennen → Ergebnis → Menü … */
+  /** Starts the main flow: menu → selection → race → results → menu … */
   async start(): Promise<void> {
     this.scheduleFrame();
     for (;;) {
@@ -127,7 +127,7 @@ export class Game {
   }
 
   // ---------------------------------------------------------------------------
-  // Rennen
+  // Race
   // ---------------------------------------------------------------------------
 
   private async runRace(): Promise<'again' | 'menu'> {
@@ -173,7 +173,7 @@ export class Game {
     session.karts.forEach((k) => (k.timerRunning = true));
     events.emit('race:start', {});
 
-    // Startboost: früh genug, aber nicht zu früh Gas gegeben
+    // Start boost: gas given early enough, but not too early
     if (playerGasAt > 0 && playerGasAt <= RACE.START_BOOST_WINDOW) {
       session.player.applyBoost(RACE.START_BOOST_POWER, RACE.START_BOOST_DURATION, 'start');
     } else if (playerGasAt > RACE.START_BOOST_WINDOW) {
@@ -184,7 +184,7 @@ export class Game {
       if (at > 0 && at <= RACE.START_BOOST_WINDOW) ai.kart.applyBoost(RACE.START_BOOST_POWER, RACE.START_BOOST_DURATION, 'start');
     }
 
-    // Rennen läuft
+    // Race in progress
     this.results = null;
     for (;;) {
       await this.nextFrame();
@@ -222,7 +222,7 @@ export class Game {
     this.scene.fog = lighting.fog;
     this.scene.background = lighting.background;
 
-    // Fahrerfeld: Spieler + KI mit den übrigen Charakteren
+    // Starting grid: player + AI with the remaining characters
     const others = CHARACTERS.filter((c) => c.id !== this.selectedCharacter.id);
     const roster: CharacterDef[] = [this.selectedCharacter, ...others].slice(0, RACE.KART_COUNT);
     const karts: Kart[] = [];
@@ -232,7 +232,7 @@ export class Game {
     roster.forEach((character, i) => {
       const isPlayer = i === 0;
       const kart = new Kart(`kart-${character.id}`, character, isPlayer);
-      // Spieler startet in der Mitte des Feldes, KI verteilt sich um ihn herum
+      // Player starts in the middle of the grid, AI spreads out around them
       const slotIndex = isPlayer ? Math.min(3, track.startSlots.length - 1) : i <= 3 ? i - 1 : i;
       kart.reset(track.startSlots[slotIndex % track.startSlots.length], 1);
       const model = buildKartModel(character);
@@ -280,15 +280,15 @@ export class Game {
   }
 
   // ---------------------------------------------------------------------------
-  // Frame-Loop
+  // Frame loop
   // ---------------------------------------------------------------------------
 
   private lastDt = 1 / 60;
   private frameWaiters: Array<() => void> = [];
 
   /**
-   * Nächsten Frame planen: normalerweise per requestAnimationFrame; wenn der Tab
-   * unsichtbar ist (rAF pausiert), per setTimeout, damit Ablauf-Logik nicht hängt.
+   * Schedule the next frame: normally via requestAnimationFrame; if the tab
+   * is hidden (rAF paused), via setTimeout so flow logic doesn't stall.
    */
   private scheduleFrame(): void {
     if (typeof document !== 'undefined' && document.hidden) {
@@ -298,7 +298,7 @@ export class Game {
     }
   }
 
-  /** Promise, das mit dem nächsten Game-Frame aufgelöst wird. */
+  /** Promise that resolves on the next game frame. */
   private nextFrame(): Promise<void> {
     return new Promise((resolve) => this.frameWaiters.push(resolve));
   }
@@ -367,7 +367,7 @@ export class Game {
   private updateHud(s: RaceSession): void {
     const p = s.player.state;
     const h = this.hudData;
-    h.speedKmh = Math.abs(p.speed) * 3.6 * 1.6; // Anzeige-Skalierung für gefühlte Geschwindigkeit
+    h.speedKmh = Math.abs(p.speed) * 3.6 * 1.6; // Display scaling for perceived speed
     h.lap = Math.min(p.lap, h.totalLaps);
     h.position = p.racePosition;
     h.raceTime = p.raceTime;

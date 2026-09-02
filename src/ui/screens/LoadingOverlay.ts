@@ -1,5 +1,5 @@
 /**
- * Ladebildschirm: drehendes Rad, Text und laufender Balken.
+ * Loading screen: spinning wheel, text and a running progress bar.
  */
 import { el, svg } from '../dom';
 import { WHEEL_ICON } from '../icons';

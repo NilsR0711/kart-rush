@@ -1,5 +1,5 @@
 /**
- * Streckenauswahl: vier Karten mit Themen-Verlauf, Szene, Beschreibung und Rundenzahl.
+ * Track select: four cards with a theme gradient, scene, description and lap count.
  */
 import type { TrackDef, TrackTheme } from '../../core/types';
 import { el, svg } from '../dom';

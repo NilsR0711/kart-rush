@@ -1,15 +1,16 @@
 /**
- * Räumliche Abfragen auf der Streckenmittellinie.
+ * Spatial queries on the track centerline.
  *
- * Beim Bau werden `count` bogenlängen-gleichverteilte Samples der Kurve berechnet
- * (Position, Tangente, Normale, Rechts-Vektor, halbe Breite, Krümmung, kumulierte
- * Länge). Darüber liegt ein Hash-Gitter (Zellgröße ~20 m), sodass `closestPoint`
- * in O(1) Kandidaten findet und dann lokal auf das Segment projiziert.
+ * At build time, `count` arc-length-equidistant samples of the curve are
+ * computed (position, tangent, normal, right vector, half width, curvature,
+ * cumulative length). On top of this sits a hash grid (cell size ~20 m), so
+ * `closestPoint` finds candidates in O(1) and then projects locally onto the
+ * segment.
  *
- * WICHTIG (Performance-Vertrag): `sample()` und `closestPoint()` geben gepoolte
- * Objekte aus einem Ring von POOL_SIZE Einträgen zurück. Ein Rückgabewert ist nur
- * gültig, bis dieselbe Methode POOL_SIZE-mal erneut aufgerufen wurde. Wer Werte
- * länger halten will, muss sie kopieren (`clone()` / `copy()`).
+ * IMPORTANT (performance contract): `sample()` and `closestPoint()` return
+ * pooled objects from a ring of POOL_SIZE entries. A return value is only
+ * valid until the same method has been called again POOL_SIZE times.
+ * Anyone who needs to keep a value longer must copy it (`clone()` / `copy()`).
  */
 import * as THREE from 'three';
 import type { TrackQuery, TrackSample } from '../core/types';
@@ -18,26 +19,26 @@ const UP = new THREE.Vector3(0, 1, 0);
 const POOL_SIZE = 8;
 
 export interface SamplerOptions {
-  /** Anzahl Samples entlang der Strecke (Standard 2048) */
+  /** Number of samples along the track (default 2048) */
   count?: number;
-  /** Halbe Straßenbreite bei t */
+  /** Half road width at t */
   widthAt: (t: number) => number;
-  /** Höhen-Modifikator (Rampen); erhält t und Ausgangs-Y, liefert neues Y */
+  /** Height modifier (ramps); receives t and starting Y, returns new Y */
   heightMod?: (t: number, y: number) => number;
-  /** Überhöhung: Radiant pro Krümmung (1/m) */
+  /** Banking: radians per curvature (1/m) */
   bankGain?: number;
-  /** Maximale Überhöhung (Radiant) */
+  /** Maximum banking (radians) */
   maxBank?: number;
-  /** Zellgröße des Hash-Gitters in Metern */
+  /** Cell size of the hash grid in meters */
   cellSize?: number;
 }
 
-/** Neues, unabhängiges TrackSample-Objekt (nicht gepoolt) – für eigene Puffer. */
+/** New, independent TrackSample object (not pooled) - for custom buffers. */
 export function createTrackSample(): TrackSample {
   return makeSample();
 }
 
-/** Neues, unabhängiges TrackQuery-Objekt (nicht gepoolt). */
+/** New, independent TrackQuery object (not pooled). */
 export function createTrackQuery(): TrackQuery {
   return { t: 0, distance: 0, lateral: 0, sample: makeSample() };
 }
@@ -53,12 +54,12 @@ function makeSample(): TrackSample {
   };
 }
 
-/** Wrappt t zyklisch in [0,1). */
+/** Wraps t cyclically into [0,1). */
 export function wrapT(t: number): number {
   return t - Math.floor(t);
 }
 
-/** Kürzeste zyklische Differenz a-b in t-Einheiten (Bereich -0.5..0.5). */
+/** Shortest cyclic difference a-b in t units (range -0.5..0.5). */
 export function deltaT(a: number, b: number): number {
   let d = a - b;
   d -= Math.round(d);
@@ -68,17 +69,17 @@ export function deltaT(a: number, b: number): number {
 export class TrackSampler {
   readonly count: number;
   readonly length: number;
-  /** Flache Arrays (x,y,z) je Sample */
+  /** Flat arrays (x,y,z) per sample */
   readonly positions: Float32Array;
   readonly tangents: Float32Array;
   readonly normals: Float32Array;
   readonly rights: Float32Array;
   readonly halfWidths: Float32Array;
-  /** Vorzeichenbehaftete Krümmung (positiv = Rechtskurve), geglättet */
+  /** Signed curvature (positive = right turn), smoothed */
   readonly curvature: Float32Array;
-  /** Überhöhungswinkel je Sample (Radiant, positiv = rechte Seite tiefer) */
+  /** Banking angle per sample (radians, positive = right side lower) */
   readonly bank: Float32Array;
-  /** Kumulierte Bogenlänge am Sample-Index */
+  /** Cumulative arc length at the sample index */
   readonly cumLength: Float32Array;
   readonly bounds: { minX: number; minZ: number; maxX: number; maxZ: number; minY: number; maxY: number };
 
@@ -87,10 +88,10 @@ export class TrackSampler {
   private readonly gridMinZ: number;
   private readonly gridW: number;
   private readonly gridH: number;
-  /** CSR-Layout: cellStart[c]..cellStart[c+1] indiziert cellItems */
+  /** CSR layout: cellStart[c]..cellStart[c+1] indexes cellItems */
   private readonly cellStart: Int32Array;
   private readonly cellItems: Int32Array;
-  /** Grobe Kandidatenliste für Positionen weit außerhalb des Gitters */
+  /** Coarse candidate list for positions far outside the grid */
   private readonly coarseStep: number;
 
   private readonly samplePool: TrackSample[] = [];
@@ -118,7 +119,7 @@ export class TrackSampler {
       this.queryPool.push({ t: 0, distance: 0, lateral: 0, sample: makeSample() });
     }
 
-    // --- 1) Feine Abtastung der Kurve, um die Bogenlänge zu bestimmen ---
+    // --- 1) Fine sampling of the curve to determine the arc length ---
     const fine = count * 4;
     const finePts: THREE.Vector3[] = new Array(fine + 1);
     const fineCum = new Float64Array(fine + 1);
@@ -130,7 +131,7 @@ export class TrackSampler {
     const total = fineCum[fine];
     this.length = total;
 
-    // --- 2) Gleichverteilte Samples nach Bogenlänge ---
+    // --- 2) Equidistant samples by arc length ---
     let k = 0;
     for (let i = 0; i < count; i++) {
       const s = (i / count) * total;
@@ -150,7 +151,7 @@ export class TrackSampler {
     }
     this.cumLength[count] = total;
 
-    // --- 3) Tangenten (zentrale Differenz, zyklisch) ---
+    // --- 3) Tangents (central difference, cyclic) ---
     const tA = new THREE.Vector3();
     const tB = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
@@ -166,7 +167,7 @@ export class TrackSampler {
       this.tangents[i * 3 + 2] = tA.z;
     }
 
-    // --- 4) Krümmung (horizontal, vorzeichenbehaftet) und Glättung ---
+    // --- 4) Curvature (horizontal, signed) and smoothing ---
     const rawK = new Float32Array(count);
     const ds = total / count;
     for (let i = 0; i < count; i++) {
@@ -174,13 +175,13 @@ export class TrackSampler {
       const n = (i + 1) % count;
       tA.set(this.tangents[p * 3], 0, this.tangents[p * 3 + 2]).normalize();
       tB.set(this.tangents[n * 3], 0, this.tangents[n * 3 + 2]).normalize();
-      const crossY = tA.x * tB.z - tA.z * tB.x; // (tA × tB).y
+      const crossY = tA.x * tB.z - tA.z * tB.x; // (tA x tB).y
       const dot = Math.max(-1, Math.min(1, tA.dot(tB)));
       const angle = Math.acos(dot);
-      // crossY > 0 bedeutet Linkskurve → positiv soll Rechtskurve sein
+      // crossY > 0 means a left turn -> positive should mean a right turn
       rawK[i] = (crossY > 0 ? -angle : angle) / (2 * ds);
     }
-    // Box-Glättung über ~24 m
+    // Box smoothing over ~24 m
     const halfWin = Math.max(1, Math.round(12 / ds));
     const prefix = new Float64Array(count * 3 + 1);
     for (let i = 0; i < count * 3; i++) prefix[i + 1] = prefix[i] + rawK[i % count];
@@ -193,7 +194,7 @@ export class TrackSampler {
       this.bank[i] = b > maxBank ? maxBank : b < -maxBank ? -maxBank : b;
     }
 
-    // --- 5) Frames: Rechts-Vektor mit Überhöhung, Normale ---
+    // --- 5) Frames: right vector with banking, normal ---
     const T = new THREE.Vector3();
     const Rflat = new THREE.Vector3();
     const N0 = new THREE.Vector3();
@@ -207,7 +208,7 @@ export class TrackSampler {
     let maxY = -Infinity;
     for (let i = 0; i < count; i++) {
       T.set(this.tangents[i * 3], this.tangents[i * 3 + 1], this.tangents[i * 3 + 2]);
-      // rechts = T × UP (bei Fahrt +Z zeigt rechts nach -X, siehe core/types)
+      // right = T x UP (when driving +Z, right points toward -X, see core/types)
       Rflat.crossVectors(T, UP).normalize();
       N0.crossVectors(Rflat, T).normalize();
       const a = this.bank[i];
@@ -231,7 +232,7 @@ export class TrackSampler {
     }
     this.bounds = { minX, maxX, minZ, maxZ, minY, maxY };
 
-    // --- 6) Hash-Gitter (CSR) ---
+    // --- 6) Hash grid (CSR) ---
     const margin = this.cellSize * 2;
     this.gridMinX = minX - margin;
     this.gridMinZ = minZ - margin;
@@ -267,19 +268,19 @@ export class TrackSampler {
     return cz * this.gridW + cx;
   }
 
-  /** Bogenlänge (Meter) bei Parameter t. */
+  /** Arc length (meters) at parameter t. */
   distanceAt(t: number): number {
     return wrapT(t) * this.length;
   }
 
-  /** Parameter t zu einer Bogenlänge in Metern. */
+  /** Parameter t for an arc length in meters. */
   tAtDistance(meters: number): number {
     return wrapT(meters / this.length);
   }
 
   /**
-   * Interpoliertes Sample bei t (zyklisch). Ohne `out` wird ein Objekt aus dem
-   * Ring-Pool zurückgegeben (siehe Kopfkommentar).
+   * Interpolated sample at t (cyclic). Without `out`, an object from the
+   * ring pool is returned (see the file header comment).
    */
   sample(t: number, out?: TrackSample): TrackSample {
     const s = out ?? this.samplePool[(this.samplePoolIdx = (this.samplePoolIdx + 1) % POOL_SIZE)];
@@ -308,7 +309,7 @@ export class TrackSampler {
     s.halfWidth = this.halfWidths[i0] * g + this.halfWidths[i1] * f;
   }
 
-  /** Index des nächsten Samples (nur XZ) – via Hash-Gitter, Fallback grob. */
+  /** Index of the nearest sample (XZ only) - via hash grid, coarse fallback. */
   nearestIndex(x: number, z: number): number {
     const cx = Math.floor((x - this.gridMinX) / this.cellSize);
     const cz = Math.floor((z - this.gridMinZ) / this.cellSize);
@@ -316,9 +317,9 @@ export class TrackSampler {
     let bestD = Infinity;
     const P = this.positions;
     const cs = this.cellSize;
-    // Ringweise Suche: Ring r deckt garantiert alle Samples im Umkreis r*cellSize ab.
-    // Sobald der beste Treffer näher als dieser Radius ist, kann kein näheres
-    // Sample mehr außerhalb liegen → Abbruch. Maximal 4 Ringe (~80 m).
+    // Ring-by-ring search: ring r is guaranteed to cover all samples within
+    // radius r*cellSize. Once the best hit is closer than this radius, no
+    // closer sample can lie outside it -> stop. At most 4 rings (~80 m).
     const MAX_RING = 4;
     if (cx >= -MAX_RING && cx < this.gridW + MAX_RING && cz >= -MAX_RING && cz < this.gridH + MAX_RING) {
       for (let r = 0; r <= MAX_RING; r++) {
@@ -327,7 +328,7 @@ export class TrackSampler {
           if (zz < 0 || zz >= this.gridH) continue;
           const edgeZ = dz === -r || dz === r;
           for (let dx = -r; dx <= r; dx++) {
-            // nur den äußeren Ring besuchen (innere Zellen sind schon geprüft)
+            // only visit the outer ring (inner cells were already checked)
             if (!edgeZ && dx !== -r && dx !== r) continue;
             const xx = cx + dx;
             if (xx < 0 || xx >= this.gridW) continue;
@@ -350,7 +351,7 @@ export class TrackSampler {
       }
     }
     if (best >= 0 && bestD <= (MAX_RING * cs) * (MAX_RING * cs)) return best;
-    // Grober Fallback (Position weit weg von der Strecke)
+    // Coarse fallback (position far away from the track)
     for (let i = 0; i < this.count; i += this.coarseStep) {
       const ex = P[i * 3] - x;
       const ez = P[i * 3 + 2] - z;
@@ -360,7 +361,7 @@ export class TrackSampler {
         best = i;
       }
     }
-    // lokale Verfeinerung um den groben Treffer
+    // local refinement around the coarse hit
     const lo = best - this.coarseStep;
     const hi = best + this.coarseStep;
     let refined = best;
@@ -378,8 +379,8 @@ export class TrackSampler {
   }
 
   /**
-   * Nächster Punkt auf der Mittellinie (horizontal). Ergebnis gepoolt.
-   * `lateral` ist vorzeichenbehaftet (negativ = links in Fahrtrichtung).
+   * Closest point on the centerline (horizontal). Result is pooled.
+   * `lateral` is signed (negative = left in the driving direction).
    */
   closestPoint(position: THREE.Vector3, out?: TrackQuery): TrackQuery {
     const q = out ?? this.queryPool[(this.queryPoolIdx = (this.queryPoolIdx + 1) % POOL_SIZE)];
@@ -389,7 +390,7 @@ export class TrackSampler {
     const P = this.positions;
     const n = this.count;
 
-    // Projektion auf die beiden angrenzenden Segmente (XZ)
+    // Projection onto the two adjacent segments (XZ)
     let bestI0 = i;
     let bestF = 0;
     let bestD = Infinity;
@@ -430,7 +431,7 @@ export class TrackSampler {
     return q;
   }
 
-  /** Brute-Force-Referenz (nur für Tests/Validierung, langsam). */
+  /** Brute-force reference (only for tests/validation, slow). */
   closestPointBruteForce(position: THREE.Vector3): { t: number; distance: number } {
     const P = this.positions;
     const n = this.count;
@@ -458,27 +459,27 @@ export class TrackSampler {
 }
 
 // ---------------------------------------------------------------------------
-// Aufbau aus einem Layout
+// Building from a layout
 // ---------------------------------------------------------------------------
 import { widthAt, type TrackLayout } from './curves';
 
-/** Kurve + Sampler aus einem handgestalteten Layout erzeugen. */
+/** Create a curve + sampler from a hand-crafted layout. */
 export function buildSamplerFromLayout(layout: TrackLayout, count = 2048): { curve: THREE.CatmullRomCurve3; sampler: TrackSampler } {
   const pts = layout.controlPoints.map(([x, y, z]) => new THREE.Vector3(x, y, z));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal');
 
-  // Rampen als Höhen-Modifikator: sanfte Anhebung bis zur Absprungkante.
-  // Hinter der Kante (in der Lücke, die als 'void' zählt) läuft die Anhebung
-  // linear aus, damit die Tangente an der Kante nach oben zeigt und die
-  // Landeseite stetig bleibt.
+  // Ramps as a height modifier: a gentle rise up to the take-off edge.
+  // Behind the edge (in the gap, which counts as 'void'), the rise tapers
+  // off linearly so the tangent points upward at the edge and the landing
+  // side stays continuous.
   const approxLength = curve.getLength();
   const gapLen = layout.gap?.length ?? 16;
   const heightMod = (t: number, y: number): number => {
     let add = 0;
     for (const r of layout.ramps) {
-      const dMeters = (t - r.t) * approxLength; // negativ = vor der Kante
+      const dMeters = (t - r.t) * approxLength; // negative = before the edge
       if (dMeters <= 0 && dMeters > -r.length) {
-        const f = 1 + dMeters / r.length; // 0 am Rampenanfang, 1 an der Kante
+        const f = 1 + dMeters / r.length; // 0 at the ramp start, 1 at the edge
         add += r.height * f * f;
       } else if (dMeters > 0 && dMeters < gapLen) {
         add += r.height * (1 - dMeters / gapLen);

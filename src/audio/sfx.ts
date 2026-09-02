@@ -1,6 +1,6 @@
 /**
- * Soundeffekte – jede Methode erzeugt ihre Nodes on-the-fly und räumt sie auf.
- * `vol` ist der Abstands-/Lautstärkefaktor (0..1), den der AudioManager berechnet.
+ * Sound effects – each method creates its nodes on the fly and cleans them up.
+ * `vol` is the distance/volume factor (0..1) computed by the AudioManager.
  */
 import type { HitKind, ItemType } from '../core/types';
 import { midiToHz, noteToMidi, playNoise, playTone, vary } from './synth';
@@ -15,9 +15,9 @@ export class SfxPlayer {
     return this.ctx.currentTime;
   }
 
-  // ---------------------------------------------------------------- Rennen
+  // ---------------------------------------------------------------- Race
 
-  /** 3-2-1 Piepser, 0 = hoher GO-Ton */
+  /** 3-2-1 beeps, 0 = high GO tone */
   countdown(value: number): void {
     const t = this.now;
     if (value > 0) {
@@ -30,7 +30,7 @@ export class SfxPlayer {
     playTone(this.ctx, this.bus, t + 0.02, { type: 'sine', frequency: 1760, duration: 0.5, gain: 0.1, envelope: { release: 0.25 } });
   }
 
-  /** Aufsteigender Ton je Drift-Stufe (1..3) */
+  /** Rising tone per drift tier (1..3) */
   driftTier(tier: number, vol = 1): void {
     const t = this.now;
     const base = 520 + Math.max(1, tier) * 240;
@@ -41,7 +41,7 @@ export class SfxPlayer {
     }
   }
 
-  /** Whoosh beim Boost */
+  /** Whoosh on boost */
   boost(power: number, vol = 1): void {
     const t = this.now;
     const strength = Math.min(1.6, Math.max(0.8, power)) / 1.6;
@@ -49,7 +49,7 @@ export class SfxPlayer {
     playTone(this.ctx, this.bus, t, { type: 'sawtooth', frequency: 180, glideTo: 720, duration: 0.45, gain: 0.14 * strength * vol, lowpass: 1600, envelope: { attack: 0.03, decay: 0.15, sustain: 0.5, release: 0.2 } });
   }
 
-  /** Treffer: Spin/Flip = Wobble, Squash = Plopp, Explode = Explosion */
+  /** Hit: spin/flip = wobble, squash = plop, explode = explosion */
   hit(kind: HitKind, vol = 1): void {
     const t = this.now;
     switch (kind) {
@@ -72,7 +72,7 @@ export class SfxPlayer {
     }
   }
 
-  /** Explosion: Rauschen mit Tiefpass-Sweep + Sub-Bass */
+  /** Explosion: noise with a lowpass sweep + sub-bass */
   explosion(vol = 1): void {
     const t = this.now;
     playNoise(this.ctx, this.bus, t, { filterType: 'lowpass', frequency: 4000, sweepTo: 90, q: 0.9, duration: 0.7, gain: 0.9 * vol, envelope: { attack: 0.005, decay: 0.25, sustain: 0.45, release: 0.35 } });
@@ -80,7 +80,7 @@ export class SfxPlayer {
     playNoise(this.ctx, this.bus, t + 0.02, { filterType: 'highpass', frequency: 2500, duration: 0.12, gain: 0.3 * vol, envelope: { decay: 0.04, sustain: 0.3, release: 0.08 } });
   }
 
-  /** Kollision – Lautstärke nach Impuls */
+  /** Collision – volume based on impulse */
   collide(impulse: number, vol = 1): void {
     const t = this.now;
     const strength = Math.min(1, Math.max(0.15, impulse / 12));
@@ -88,7 +88,7 @@ export class SfxPlayer {
     playTone(this.ctx, this.bus, t, { type: 'sine', frequency: vary(95, 0.1), glideTo: 45, duration: 0.12, gain: 0.45 * strength * vol, envelope: { decay: 0.05, sustain: 0.4, release: 0.08 } });
   }
 
-  /** Landung nach Sprung */
+  /** Landing after a jump */
   land(impact: number, vol = 1): void {
     const t = this.now;
     const strength = Math.min(1, Math.max(0.2, impact / 10));
@@ -96,7 +96,7 @@ export class SfxPlayer {
     playNoise(this.ctx, this.bus, t, { filterType: 'lowpass', frequency: 350, duration: 0.1, gain: 0.3 * strength * vol, envelope: { decay: 0.04, sustain: 0.3, release: 0.08 } });
   }
 
-  /** Rundenzähler-Chime; letzte Runde dramatischer */
+  /** Lap-counter chime; final lap is more dramatic */
   lap(finalLap: boolean, vol = 1): void {
     const t = this.now;
     const notes = finalLap ? ['E5', 'G5', 'B5', 'E6'] : ['E5', 'A5'];
@@ -110,7 +110,7 @@ export class SfxPlayer {
     }
   }
 
-  /** Zielfanfare */
+  /** Finish fanfare */
   finish(vol = 1): void {
     const t = this.now;
     const seq: Array<[string, number, number]> = [
@@ -132,7 +132,7 @@ export class SfxPlayer {
 
   // ---------------------------------------------------------------- Items
 
-  /** Glitzer-Arpeggio bei Itembox-Aufnahme */
+  /** Sparkle arpeggio on item box pickup */
   pickup(vol = 1): void {
     const t = this.now;
     ['C6', 'E6', 'G6', 'C7', 'E7'].forEach((n, i) => {
@@ -141,7 +141,7 @@ export class SfxPlayer {
     playNoise(this.ctx, this.bus, t, { filterType: 'highpass', frequency: 6000, duration: 0.25, gain: 0.08 * vol, envelope: { attack: 0.01, decay: 0.1, sustain: 0.3, release: 0.15 } });
   }
 
-  /** Klick, wenn die Roulette stoppt */
+  /** Click when the roulette stops */
   rollEnd(vol = 1): void {
     const t = this.now;
     playNoise(this.ctx, this.bus, t, { filterType: 'highpass', frequency: 3000, duration: 0.03, gain: 0.3 * vol, envelope: { decay: 0.01, sustain: 0.5, release: 0.02 } });
@@ -149,7 +149,7 @@ export class SfxPlayer {
     playTone(this.ctx, this.bus, t + 0.07, { type: 'triangle', frequency: 1600, duration: 0.12, gain: 0.18 * vol, envelope: { release: 0.1 } });
   }
 
-  /** Item-Einsatz – je Typ ein eigener Klang */
+  /** Item use – a distinct sound per type */
   itemUse(item: ItemType, vol = 1): void {
     const t = this.now;
     switch (item) {
@@ -185,7 +185,7 @@ export class SfxPlayer {
     }
   }
 
-  /** Panzer prallt an Wand ab */
+  /** Shell bounces off a wall */
   shellBounce(vol = 1): void {
     const t = this.now;
     playTone(this.ctx, this.bus, t, { type: 'square', frequency: vary(1500, 0.08), glideTo: 900, duration: 0.05, gain: 0.25 * vol, envelope: { decay: 0.02, sustain: 0.5, release: 0.04 } });
