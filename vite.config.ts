@@ -6,6 +6,7 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  optimizeDeps: { include: ['three'] },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,
