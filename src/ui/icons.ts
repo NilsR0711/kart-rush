@@ -19,13 +19,13 @@ export const ITEM_ORDER: readonly ItemType[] = [
 
 /** Deutsche Anzeigenamen der Items */
 export const ITEM_NAMES: Readonly<Record<ItemType, string>> = {
-  banana: 'Banane',
-  greenShell: 'Grüner Panzer',
-  redShell: 'Roter Panzer',
-  mushroom: 'Pilz',
-  tripleMushroom: 'Dreifach-Pilz',
-  star: 'Stern',
-  lightning: 'Blitz',
+  banana: 'Banana',
+  greenShell: 'Green Shell',
+  redShell: 'Red Shell',
+  mushroom: 'Mushroom',
+  tripleMushroom: 'Triple Mushroom',
+  star: 'Star',
+  lightning: 'Lightning',
   bobomb: 'Bob-omb',
 };
 

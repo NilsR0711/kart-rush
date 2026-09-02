@@ -13,9 +13,9 @@ interface PauseOption {
 }
 
 const OPTIONS: PauseOption[] = [
-  { value: 'resume', label: 'Weiter', className: 'kr-btn--green' },
-  { value: 'restart', label: 'Neustart', className: '' },
-  { value: 'quit', label: 'Zum Menü', className: 'kr-btn--red' },
+  { value: 'resume', label: 'Resume', className: 'kr-btn--green' },
+  { value: 'restart', label: 'Restart', className: '' },
+  { value: 'quit', label: 'Quit to menu', className: 'kr-btn--red' },
 ];
 
 export class PauseScreen extends Screen<PauseChoice> {
@@ -43,7 +43,7 @@ export class PauseScreen extends Screen<PauseChoice> {
       this.buttons.push(btn);
       panel.appendChild(btn);
     });
-    panel.appendChild(el('div', 'kr-pause-hint', 'Esc = Weiter · ▲▼ wählen · Enter bestätigen'));
+    panel.appendChild(el('div', 'kr-pause-hint', 'Esc = resume · ▲▼ select · Enter confirms'));
     this.element.appendChild(panel);
   }
 

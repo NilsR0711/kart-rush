@@ -17,9 +17,9 @@ interface StatRow {
 
 const STAT_ROWS: StatRow[] = [
   { key: 'speed', label: 'Speed', modifier: 'speed' },
-  { key: 'accel', label: 'Beschl.', modifier: 'accel' },
+  { key: 'accel', label: 'Accel.', modifier: 'accel' },
   { key: 'handling', label: 'Handling', modifier: 'handling' },
-  { key: 'weight', label: 'Gewicht', modifier: 'weight' },
+  { key: 'weight', label: 'Weight', modifier: 'weight' },
 ];
 
 export class CharacterSelect extends Screen<CharacterDef> {
@@ -41,8 +41,8 @@ export class CharacterSelect extends Screen<CharacterDef> {
 
     const header = el('div', 'kr-select-header');
     header.append(
-      el('h1', 'kr-head kr-head--md', 'Wähle deinen Fahrer'),
-      el('span', 'kr-select-hint', 'Pfeile / WASD wählen · Enter bestätigt'),
+      el('h1', 'kr-head kr-head--md', 'Choose your driver'),
+      el('span', 'kr-select-hint', 'Arrows / WASD select · Enter confirms'),
     );
     root.appendChild(header);
 
@@ -60,7 +60,7 @@ export class CharacterSelect extends Screen<CharacterDef> {
     this.previewArt = el('div', 'kr-preview-art');
     this.previewName = el('div', 'kr-head kr-head--gold kr-preview-name');
     this.previewTag = el('div', 'kr-preview-tag');
-    const confirmBtn = el('button', 'kr-btn kr-btn--yellow', 'Auswählen');
+    const confirmBtn = el('button', 'kr-btn kr-btn--yellow', 'Select');
     confirmBtn.type = 'button';
     confirmBtn.addEventListener('click', (e) => {
       e.stopPropagation();

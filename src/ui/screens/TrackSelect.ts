@@ -7,10 +7,10 @@ import { FLAG_ICON, trackScene } from '../icons';
 import { Screen, createMenuBackground, isConfirmKey, navDirection } from './Screen';
 
 const THEME_LABELS: Readonly<Record<TrackTheme, string>> = {
-  meadow: 'Wiese',
-  desert: 'Wüste',
-  snow: 'Schnee',
-  night: 'Nacht',
+  meadow: 'Meadow',
+  desert: 'Desert',
+  snow: 'Snow',
+  night: 'Night',
 };
 
 export class TrackSelect extends Screen<TrackDef> {
@@ -29,8 +29,8 @@ export class TrackSelect extends Screen<TrackDef> {
 
     const header = el('div', 'kr-select-header');
     header.append(
-      el('h1', 'kr-head kr-head--md', 'Wähle die Strecke'),
-      el('span', 'kr-select-hint', '◀ ▶ wählen · Enter startet das Rennen'),
+      el('h1', 'kr-head kr-head--md', 'Choose your track'),
+      el('span', 'kr-select-hint', '◀ ▶ select · Enter starts the race'),
     );
     root.appendChild(header);
 
@@ -43,7 +43,7 @@ export class TrackSelect extends Screen<TrackDef> {
     root.appendChild(row);
 
     const footer = el('div', 'kr-select-footer');
-    const go = el('button', 'kr-btn kr-btn--green', 'Rennen starten');
+    const go = el('button', 'kr-btn kr-btn--green', 'Start race');
     go.type = 'button';
     go.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -67,7 +67,7 @@ export class TrackSelect extends Screen<TrackDef> {
     const laps = el('span', 'kr-pill');
     laps.appendChild(svg(FLAG_ICON));
     laps.querySelector('svg')!.style.width = 'calc(var(--u) * 1.4)';
-    laps.appendChild(el('span', undefined, `${t.laps} Runden`));
+    laps.appendChild(el('span', undefined, `${t.laps} laps`));
     meta.append(laps, el('span', undefined, THEME_LABELS[t.theme]));
     body.appendChild(meta);
 

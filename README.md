@@ -3,6 +3,17 @@
 A Mario Kart-style racing game running entirely in the browser, built with **Three.js** and **TypeScript**.
 Every model, texture, track, particle effect and sound is generated procedurally – no external assets are loaded.
 
+![Race on Sunny Circuit](docs/screenshots/20-race-action.png)
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Title screen](docs/screenshots/01-title.png) | ![Character select](docs/screenshots/02-character-select.png) |
+| ![Track select](docs/screenshots/03-track-select.png) | ![Results](docs/screenshots/30-results.png) |
+| ![Sunny Circuit](docs/screenshots/10-sunny-circuit.png) | ![Dune Drift](docs/screenshots/11-dune-drift.png) |
+| ![Frost Peak](docs/screenshots/12-frost-peak.png) | ![Neon Night](docs/screenshots/13-neon-night.png) |
+
 ## Features
 
 - 8 drivers with individual stats (speed, acceleration, handling, weight) and unique kart models
@@ -57,3 +68,7 @@ src/
 ```
 
 The subsystems communicate through the typed event bus in `src/core/events.ts` and the interfaces in `src/core/types.ts`.
+
+## License
+
+[MIT](LICENSE)

@@ -33,7 +33,7 @@ export class ResultsScreen extends Screen<ResultsChoice> {
     root.appendChild(createMenuBackground(playerPos <= 3 ? 'warm' : 'night'));
     if (playerPos <= 3) root.appendChild(this.buildConfetti());
 
-    const heading = playerPos === 1 ? 'Sieg!' : playerPos <= 3 ? 'Podium!' : 'Ziel!';
+    const heading = playerPos === 1 ? 'Victory!' : playerPos <= 3 ? 'Podium!' : 'Finished!';
     root.appendChild(el('h1', `kr-head kr-result-heading${playerPos <= 3 ? ' kr-head--gold' : ''}`, heading));
 
     const table = el('div', 'kr-results-table');
@@ -41,8 +41,8 @@ export class ResultsScreen extends Screen<ResultsChoice> {
     root.appendChild(table);
 
     const buttons = el('div', 'kr-results-buttons');
-    const again = el('button', 'kr-btn kr-btn--yellow', 'Nochmal');
-    const menu = el('button', 'kr-btn kr-btn--ghost', 'Menü');
+    const again = el('button', 'kr-btn kr-btn--yellow', 'Play again');
+    const menu = el('button', 'kr-btn kr-btn--ghost', 'Menu');
     again.type = 'button';
     menu.type = 'button';
     this.buttons = [again, menu];
@@ -73,11 +73,11 @@ export class ResultsScreen extends Screen<ResultsChoice> {
     swatch.style.setProperty('--accent', hexColor(r.character.accent));
 
     const name = el('div', 'kr-result-name', r.character.name);
-    if (isPlayer) name.appendChild(el('span', 'kr-you', 'DU'));
+    if (isPlayer) name.appendChild(el('span', 'kr-you', 'YOU'));
 
     const time = el('div', 'kr-result-time', Number.isFinite(r.finishTime) && r.finishTime > 0 ? formatTime(r.finishTime) : 'DNF');
     const best = el('div', 'kr-result-time');
-    best.appendChild(el('small', undefined, 'Beste'));
+    best.appendChild(el('small', undefined, 'Best'));
     best.appendChild(document.createTextNode(formatTime(r.bestLap)));
 
     row.append(pos, swatch, name, time, best);

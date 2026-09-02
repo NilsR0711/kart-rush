@@ -295,7 +295,7 @@ async function main(): Promise<void> {
 
     let again = true;
     while (again) {
-      ui.showLoading(`Lade ${track.name} …`);
+      ui.showLoading(`Loading ${track.name} …`);
       audio.setMusic(null);
       await wait(1400);
       ui.hideLoading();

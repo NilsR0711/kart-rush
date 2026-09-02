@@ -13,13 +13,13 @@ interface KeyGroupDef {
 }
 
 const CONTROL_GROUPS: KeyGroupDef[] = [
-  { label: 'Lenken / Gas', keys: ['▲', '◀', '▼', '▶'], arrows: true },
+  { label: 'Steer / Gas', keys: ['▲', '◀', '▼', '▶'], arrows: true },
   { label: 'oder', keys: ['W', 'A', 'S', 'D'], arrows: true },
   { label: 'Drift', keys: ['Shift'] },
   { label: 'Item', keys: ['E'] },
-  { label: 'Rückblick', keys: ['R'] },
+  { label: 'Look back', keys: ['R'] },
   { label: 'Pause', keys: ['Esc'] },
-  { label: 'Ton', keys: ['M'] },
+  { label: 'Mute', keys: ['M'] },
 ];
 
 export class TitleScreen extends Screen<void> {
@@ -41,9 +41,9 @@ export class TitleScreen extends Screen<void> {
     logo.append(word1, word2);
     root.appendChild(logo);
 
-    root.appendChild(el('div', 'kr-subtitle', 'Das rasante Rundkurs-Rennen'));
+    root.appendChild(el('div', 'kr-subtitle', 'The fast-paced circuit racer'));
 
-    const press = el('button', 'kr-press', 'Drücke Enter oder klicke');
+    const press = el('button', 'kr-press', 'Press Enter or click');
     press.type = 'button';
     press.addEventListener('click', (e) => {
       e.stopPropagation();

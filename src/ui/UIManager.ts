@@ -1,3 +1,4 @@
+import { ordinal } from './format';
 /**
  * UIManager – zentrale Fassade für alle DOM-Overlays (Menüs, HUD, Pause, Ergebnisse).
  * Wird vom Orchestrator gesteuert; reagiert selbst auf `race:lap` und `race:finish`.
@@ -46,12 +47,12 @@ export class UIManager {
       events.on('race:lap', ({ isPlayer, lap }) => {
         if (!isPlayer) return;
         const total = this.hud.totalLaps;
-        if (lap >= total) this.hud.notify('Letzte Runde!', 'finalLap');
-        else if (lap > 1) this.hud.notify(`Runde ${lap}`, 'lap');
+        if (lap >= total) this.hud.notify('Final lap!', 'finalLap');
+        else if (lap > 1) this.hud.notify(`Lap ${lap}`, 'lap');
       }),
       events.on('race:finish', ({ isPlayer, position }) => {
         if (!isPlayer) return;
-        this.hud.notify(position === 1 ? 'Ziel! Platz 1!' : `Ziel! Platz ${position}`, 'finalLap');
+        this.hud.notify(position === 1 ? 'Finished! 1st place!' : `Finished! ${ordinal(position)} place`, 'finalLap');
       }),
     );
   }

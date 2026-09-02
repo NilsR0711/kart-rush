@@ -6,13 +6,13 @@ import type { ItemType } from '../core/types';
 
 /** Deutsche Namen für HUD / Roulette. */
 export const ITEM_LABELS: Record<ItemType, string> = {
-  banana: 'Banane',
-  greenShell: 'Grüner Panzer',
-  redShell: 'Roter Panzer',
-  mushroom: 'Pilz',
-  tripleMushroom: 'Dreifach-Pilz',
-  star: 'Stern',
-  lightning: 'Blitz',
+  banana: 'Banana',
+  greenShell: 'Green Shell',
+  redShell: 'Red Shell',
+  mushroom: 'Mushroom',
+  tripleMushroom: 'Triple Mushroom',
+  star: 'Star',
+  lightning: 'Lightning',
   bobomb: 'Bob-omb',
 };
 

@@ -5,7 +5,7 @@
  */
 import type { HudData } from '../../core/types';
 import { el, svg, setText, toggleClass, replayAnimation } from '../dom';
-import { formatTime } from '../format';
+import { formatTime, ordinal } from '../format';
 import { TURN_ICON } from '../icons';
 import { Speedometer } from './Speedometer';
 import { Minimap, type MinimapPoint } from './Minimap';
@@ -71,14 +71,14 @@ export class Hud {
     this.lapText = document.createTextNode('');
     this.lapLabel.appendChild(this.lapText);
     const times = el('dl', 'kr-panel kr-times');
-    this.totalTimeText = this.addTimeRow(times, 'Zeit', '');
-    this.lapTimeText = this.addTimeRow(times, 'Runde', '');
-    this.bestTimeText = this.addTimeRow(times, 'Beste', 'kr-time--best');
+    this.totalTimeText = this.addTimeRow(times, 'Time', '');
+    this.lapTimeText = this.addTimeRow(times, 'Lap', '');
+    this.bestTimeText = this.addTimeRow(times, 'Best', 'kr-time--best');
     laps.append(this.lapLabel, times);
 
     // Falsche Richtung
     this.wrongWay = el('div', 'kr-wrongway');
-    this.wrongWay.append(svg(TURN_ICON), el('span', undefined, 'Falsche Richtung!'));
+    this.wrongWay.append(svg(TURN_ICON), el('span', undefined, 'Wrong way!'));
 
     this.bannerLayer = el('div', 'kr-banner-layer');
     this.countdown = el('div', 'kr-countdown');
@@ -127,7 +127,7 @@ export class Hud {
 
     if (data.position !== last.position) {
       last.position = data.position;
-      setText(this.posNumText, `${Math.max(1, data.position)}.`);
+      setText(this.posNumText, ordinal(data.position));
       this.posBlock.className = `kr-hud-corner kr-pos kr-pos--${Math.min(4, Math.max(1, data.position))}`;
       replayAnimation(this.posNum, 'kr-anim-pop');
     }
@@ -138,7 +138,7 @@ export class Hud {
     if (data.lap !== last.lap || data.totalLaps !== last.totalLaps) {
       last.lap = data.lap;
       last.totalLaps = data.totalLaps;
-      setText(this.lapText, `Runde ${Math.min(Math.max(1, data.lap), data.totalLaps)}/${data.totalLaps}`);
+      setText(this.lapText, `Lap ${Math.min(Math.max(1, data.lap), data.totalLaps)}/${data.totalLaps}`);
       replayAnimation(this.lapLabel, 'kr-anim-pop');
     }
 
@@ -174,7 +174,7 @@ export class Hud {
   showCountdown(value: number): void {
     window.clearTimeout(this.countdownTimer);
     const isGo = value <= 0;
-    this.countdown.textContent = isGo ? 'LOS!' : String(value);
+    this.countdown.textContent = isGo ? 'GO!' : String(value);
     this.countdown.className = `kr-countdown kr-countdown--${isGo ? 'go' : Math.min(3, value)}`;
     replayAnimation(this.countdown, 'is-visible');
     this.countdownTimer = window.setTimeout(() => this.countdown.classList.remove('is-visible'), COUNTDOWN_VISIBLE_MS);

@@ -22,9 +22,12 @@ export function formatTimeShort(seconds: number): string {
   return `${Math.floor(total / 60)}:${pad(total % 60, 2)}`;
 }
 
-/** Deutsche Ordnungszahl: 1 → "1." */
+/** English ordinal: 1 → "1st", 2 → "2nd", 11 → "11th" */
 export function ordinal(position: number): string {
-  return `${Math.max(1, Math.floor(position))}.`;
+  const n = Math.max(1, Math.floor(position));
+  const mod100 = n % 100;
+  const suffix = mod100 >= 11 && mod100 <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th';
+  return `${n}${suffix}`;
 }
 
 /** Drei-Byte-Farbwert (0xRRGGBB) → CSS-Hex-String */

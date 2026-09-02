@@ -90,19 +90,19 @@ export const CAMERA = {
 export const DRIFT_TIER_COLORS = [0x000000, 0x4fc3f7, 0xffa726, 0xba68c8] as const;
 
 export const CHARACTERS: import('./types').CharacterDef[] = [
-  { id: 'rocco', name: 'Rocco', color: 0xe53935, accent: 0x1e88e5, skin: 0xffcc99, tagline: 'Der Allrounder', stats: { speed: 0.6, accel: 0.6, handling: 0.6, weight: 0.5 } },
-  { id: 'luna', name: 'Luna', color: 0x43a047, accent: 0x1e88e5, skin: 0xffcc99, tagline: 'Sprungkönigin', stats: { speed: 0.55, accel: 0.7, handling: 0.7, weight: 0.4 } },
-  { id: 'bella', name: 'Bella', color: 0xf48fb1, accent: 0xfdd835, skin: 0xffe0bd, tagline: 'Elegant & schnell', stats: { speed: 0.65, accel: 0.5, handling: 0.75, weight: 0.45 } },
-  { id: 'brutus', name: 'Brutus', color: 0x6d4c41, accent: 0x8bc34a, skin: 0x8d6e63, tagline: 'Schwergewicht', stats: { speed: 0.85, accel: 0.3, handling: 0.35, weight: 0.95 } },
-  { id: 'pip', name: 'Pip', color: 0x8bc34a, accent: 0xffffff, skin: 0xffe0bd, tagline: 'Klein & wendig', stats: { speed: 0.4, accel: 0.95, handling: 0.9, weight: 0.15 } },
-  { id: 'shelly', name: 'Shelly', color: 0x00acc1, accent: 0xffeb3b, skin: 0x80cbc4, tagline: 'Cool bleiben', stats: { speed: 0.55, accel: 0.65, handling: 0.6, weight: 0.5 } },
-  { id: 'ember', name: 'Ember', color: 0xff7043, accent: 0x212121, skin: 0xffab91, tagline: 'Heißblütig', stats: { speed: 0.75, accel: 0.5, handling: 0.5, weight: 0.65 } },
-  { id: 'frost', name: 'Frost', color: 0xbbdefb, accent: 0x5c6bc0, skin: 0xe3f2fd, tagline: 'Eiskalt', stats: { speed: 0.7, accel: 0.55, handling: 0.55, weight: 0.6 } },
+  { id: 'rocco', name: 'Rocco', color: 0xe53935, accent: 0x1e88e5, skin: 0xffcc99, tagline: 'The all-rounder', stats: { speed: 0.6, accel: 0.6, handling: 0.6, weight: 0.5 } },
+  { id: 'luna', name: 'Luna', color: 0x43a047, accent: 0x1e88e5, skin: 0xffcc99, tagline: 'Queen of jumps', stats: { speed: 0.55, accel: 0.7, handling: 0.7, weight: 0.4 } },
+  { id: 'bella', name: 'Bella', color: 0xf48fb1, accent: 0xfdd835, skin: 0xffe0bd, tagline: 'Elegant & fast', stats: { speed: 0.65, accel: 0.5, handling: 0.75, weight: 0.45 } },
+  { id: 'brutus', name: 'Brutus', color: 0x6d4c41, accent: 0x8bc34a, skin: 0x8d6e63, tagline: 'Heavyweight', stats: { speed: 0.85, accel: 0.3, handling: 0.35, weight: 0.95 } },
+  { id: 'pip', name: 'Pip', color: 0x8bc34a, accent: 0xffffff, skin: 0xffe0bd, tagline: 'Small & nimble', stats: { speed: 0.4, accel: 0.95, handling: 0.9, weight: 0.15 } },
+  { id: 'shelly', name: 'Shelly', color: 0x00acc1, accent: 0xffeb3b, skin: 0x80cbc4, tagline: 'Stay cool', stats: { speed: 0.55, accel: 0.65, handling: 0.6, weight: 0.5 } },
+  { id: 'ember', name: 'Ember', color: 0xff7043, accent: 0x212121, skin: 0xffab91, tagline: 'Hot-headed', stats: { speed: 0.75, accel: 0.5, handling: 0.5, weight: 0.65 } },
+  { id: 'frost', name: 'Frost', color: 0xbbdefb, accent: 0x5c6bc0, skin: 0xe3f2fd, tagline: 'Ice cold', stats: { speed: 0.7, accel: 0.55, handling: 0.55, weight: 0.6 } },
 ];
 
 export const TRACKS: import('./types').TrackDef[] = [
-  { id: 'sunny-circuit', name: 'Sonnen-Rundkurs', theme: 'meadow', laps: 3, description: 'Sanfte Hügel, weite Kurven, ideal zum Einstieg.' },
-  { id: 'dune-drift', name: 'Dünen-Drift', theme: 'desert', laps: 3, description: 'Enge Haarnadeln zwischen Felsen und Sand.' },
-  { id: 'frost-peak', name: 'Frostgipfel', theme: 'snow', laps: 3, description: 'Rutschige Passagen und ein großer Sprung.' },
-  { id: 'neon-night', name: 'Neon-Nacht', theme: 'night', laps: 3, description: 'Nachtrennen durch eine leuchtende Stadt.' },
+  { id: 'sunny-circuit', name: 'Sunny Circuit', theme: 'meadow', laps: 3, description: 'Gentle hills and wide corners, perfect for beginners.' },
+  { id: 'dune-drift', name: 'Dune Drift', theme: 'desert', laps: 3, description: 'Tight hairpins between rocks and sand.' },
+  { id: 'frost-peak', name: 'Frost Peak', theme: 'snow', laps: 3, description: 'Slippery passages and a huge jump.' },
+  { id: 'neon-night', name: 'Neon Night', theme: 'night', laps: 3, description: 'A night race through a glowing city.' },
 ];

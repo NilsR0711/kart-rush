@@ -132,7 +132,7 @@ export class Game {
 
   private async runRace(): Promise<'again' | 'menu'> {
     this.setPhase('loading');
-    this.ui.showLoading(`Lade ${this.selectedTrack.name} …`);
+    this.ui.showLoading(`Loading ${this.selectedTrack.name} …`);
     await this.nextFrame();
     this.createSession();
     await this.nextFrame();
